@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Onion easy setup</title>
+  <link rel="stylesheet" href="../../tcp.css?v=verify-motion">
+</head>
+<body class="onion-tcp">
+  <main class="room">
+    <p class="room-nav"><a class="room-back" href="/">Gateway</a> · <a class="room-back" href="/onion/">All three doors</a></p>
+    <p class="kicker">Easy setup</p>
+    <h1>Download, double-click, paste your address</h1>
+    <p class="fine">Three steps on Windows. Practice mode first: live trading is off until you add a key, pass a test, and type LIVE.</p>
+    <p><a class="room-back" href="Trinity-Onion-Setup.cmd" download><strong>Download for Windows (Trinity-Onion-Setup.cmd)</strong></a></p>
+    <ol class="fine">
+      <li>Download the file above.</li>
+      <li>Double-click it. If Windows says "Windows protected your PC", click More info, then Run anyway. The file is new and unsigned. You can open it in Notepad first: it is plain text.</li>
+      <li>Paste your public wallet address in the window and click Test it. A key is optional and only needed to trade.</li>
+    </ol>
+    <h2>Or type 3 commands: Windows (PowerShell)</h2>
+    <p class="fine">Replace YOUR_PUBLIC_ADDRESS with your fresh wallet's public address. Command 1 checks the SHA-256 and deletes the file if it does not match. Command 3 is the only time you type a key: hidden, saved only on your computer. Live stays OFF unless you type LIVE.</p>
+    <ol class="fine">
+      <li><pre class="fine">[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12; Invoke-WebRequest -UseBasicParsing -Uri &#x27;https://trinitytrading.xyz/onion/easy/Trinity-Onion-Setup.cmd&#x27; -OutFile Trinity-Onion-Setup.cmd; if ((Get-FileHash .\Trinity-Onion-Setup.cmd -Algorithm SHA256).Hash -ne &#x27;6EC18E9FDA3BEA8CEF0C56974510A6018AD168DB44C92731A33F62AB9D2993A3&#x27;) { Remove-Item .\Trinity-Onion-Setup.cmd; throw &#x27;SHA-256 mismatch: the file was deleted. Download it again from the official link.&#x27; }</pre></li>
+      <li><pre class="fine">.\Trinity-Onion-Setup.cmd --auto --address YOUR_PUBLIC_ADDRESS</pre></li>
+      <li><pre class="fine">&amp; &quot;$env:USERPROFILE\TrinityOnion\.venv\Scripts\python.exe&quot; &quot;$env:USERPROFILE\TrinityOnion\easy_keytool.py&quot; --import</pre></li>
+    </ol>
+    <h2>Linux or a Grok Bot agent: 3 commands</h2>
+    <p class="fine">Or download <a href="trinity-onion-easy.zip" download>trinity-onion-easy.zip</a> directly.</p>
+    <ol class="fine">
+      <li><pre class="fine">curl -fsSL -o trinity-onion-easy.zip &#x27;https://trinitytrading.xyz/onion/easy/trinity-onion-easy.zip&#x27; &amp;&amp; echo &#x27;a42d5c8b933b69ffd688cbc11151fcdcfa272e6aaa0f0aac600dbbc78e01a93c  trinity-onion-easy.zip&#x27; | sha256sum -c</pre></li>
+      <li><pre class="fine">mkdir -p ~/TrinityOnion &amp;&amp; python3 -c &quot;import zipfile,pathlib; zipfile.ZipFile(&#x27;trinity-onion-easy.zip&#x27;).extractall(pathlib.Path.home()/&#x27;TrinityOnion&#x27;)&quot; &amp;&amp; python3 ~/TrinityOnion/setup_onion.py --auto --address YOUR_PUBLIC_ADDRESS</pre></li>
+      <li><pre class="fine">~/TrinityOnion/.venv/bin/python ~/TrinityOnion/easy_keytool.py --import</pre></li>
+    </ol>
+    <h2>Neutral reserve (Part 3, included)</h2>
+    <p class="fine">setup_neutral.py is in the package. Its default reserve deposits the neutral third of verified profit into Kamino Lend's USDC reserve from your own wallet, so it earns the variable USDC supply rate and stays in your wallet. Withdraw any time with neutral.py --withdraw all. Lending carries smart-contract risk.</p>
+    <h2>Check the file (SHA-256)</h2>
+    <pre class="fine">Trinity-Onion-Setup.cmd   6ec18e9fda3bea8cef0c56974510a6018ad168db44c92731a33f62ab9d2993a3
+trinity-onion-easy.zip    a42d5c8b933b69ffd688cbc11151fcdcfa272e6aaa0f0aac600dbbc78e01a93c
+Trinity-Onion-Setup-Online.cmd  122bc188742bb74078e44ca23b108c20c72d30616f85e59f72985db72afe11fd</pre>
+    <p class="fine">Windows: certutil -hashfile Trinity-Onion-Setup.cmd SHA256. Linux: sha256sum trinity-onion-easy.zip. Full list: <a href="SHA256SUMS.txt">SHA256SUMS.txt</a>.</p>
+    <h2>Safety</h2>
+    <p class="fine">Your private key stays on your computer. It is typed hidden, saved locally, and never sent to this site or anyone. Use a fresh wallet with tiny amounts. Hobby software, MIT license, not financial advice. Live trading stays off unless you type LIVE.</p>
+  </main>
+
+<link rel="stylesheet" href="/trinity-path.css?v=flow">
+<script src="/trinity-path.js?v=flow" defer></script>
+</body>
+</html>
