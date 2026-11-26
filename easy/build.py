@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""Build the Easy edition: python3 build.py [--zip-url URL]
+"""Build the Easy edition: python3 build.py [--base-url URL/] [--zip-url URL]
  src/  ->  dist/trinity-onion-easy.zip, dist/Trinity-Onion-Setup.cmd (one file, payload inside), dist/Trinity-Onion-Setup-Online.cmd (tiny; fetches the zip), dist/SHA256SUMS.txt
 Copies src/setup_neutral.py from the article installer first (Kamino USDC yield reserve, --test-store, --withdraw). Nothing is published."""
 import base64, hashlib, io, re, subprocess, sys, zipfile
 from pathlib import Path
 R = Path(__file__).resolve().parent
-PUB = Path("/workspace/onion-runner-public/article")
-zip_url = sys.argv[sys.argv.index("--zip-url") + 1] if "--zip-url" in sys.argv else "https://trinitytrading.xyz/onion/easy/trinity-onion-easy.zip"
+PUB = R.parent / "article"              # the article installers in this repo
+SITE = "https://trinitytrading.xyz/onion/easy/"
+base = sys.argv[sys.argv.index("--base-url") + 1] if "--base-url" in sys.argv else SITE   # e.g. a GitHub release download URL
+zip_url = sys.argv[sys.argv.index("--zip-url") + 1] if "--zip-url" in sys.argv else base + "trinity-onion-easy.zip"
 subprocess.run([sys.executable, str(R / "build_neutral.py")], check=True)
 # requirements.txt exactly as the installer would write it
 m = re.search(r"^@@@ requirements\.txt \w+\n(.*?)(?=^@@@ )", (R / "src/setup_onion.py").read_text(encoding="utf-8"), re.S | re.M)
@@ -61,6 +63,7 @@ md = (R / "EASY_SETUP.md.in").read_text(encoding="utf-8")
 for a, b in (("__CMD_SHA256__", cmd_sha), ("__ZIP_SHA256__", zip_sha_l)):
     assert a in md, a
     md = md.replace(a, b)
+md = md.replace(SITE, base)
 (R / "EASY_SETUP.md").write_text(md, encoding="utf-8")
 print("\n".join(out)); print("zip sha256 (embedded):", zsha)
 print("cmd sha256:", cmd_sha)

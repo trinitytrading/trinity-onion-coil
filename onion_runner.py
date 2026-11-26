@@ -511,14 +511,19 @@ def short_starter(sv, price, free, funds, cap):
     return line or price * 0.997, None
 
 def ledger_pending(entries):
-    """Pending reserve forwards by source wallet = take splits minus forwards."""
+    """Pending reserve forwards by source wallet = long take splits + short take splits (reserve third) minus forwards."""
     pend = {}
     for e in entries:
-        if e.get("kind") == "take_split" and e.get("to_reserve_pending"):
+        if e.get("kind") in ("take_split", "short_split") and e.get("to_reserve_pending") and e.get("from"):
             pend[e["from"]] = pend.get(e["from"], 0) + float(e["to_reserve_pending"])
         if e.get("kind") == "forward_reserve":
             pend[e["from"]] = pend.get(e["from"], 0) - float(e["usdc"])
     return {k: r6(v) for k, v in pend.items() if abs(v) > 1e-9}
+
+def short_take_split(net, reserve_on=True):
+    """Short take (buy to close) in thirds: 1/3 longs, 1/3 reserve (batched forward; stays if no reserve), 1/3 stays."""
+    third = r6(net / 3)
+    return {"to_longs_earmarked": third, "to_reserve_pending": third if reserve_on else 0, "to_short_kept": r6(net - (2 if reserve_on else 1) * third)}
 
 def read_ledger():
     p = STATE / LEDGER
@@ -838,8 +843,8 @@ def apply_fill(a, rec, books, short, sol_px, pkt):
         sh.setdefault("history", []).append({"layers": [dict(x) for x in open_l], "close": sh["closed"]})   # kept for --status-post
         save_json(STATE / "short.json", sh)
         append_jsonl(STATE / LEDGER, {"ts": ts, "kind": "short_buy_to_close", "wallet": a["wallet"], "net_profit_usdc": r6(net), "sig": rec["sig"]})
-        if net > 0:   # short profit split (bookkeeping only, nothing is transferred): 2/3 earmarked for the longs, 1/3 stays
-            append_jsonl(STATE / LEDGER, {"ts": ts, "kind": "short_split", "net_total_usdc": r6(net), "to_longs_earmarked": r6(net * 2 / 3), "to_short_kept": r6(net / 3)})
+        if net > 0:   # short take split, thirds: 1/3 earmarked for the longs, 1/3 to the reserve (batched forward), 1/3 stays
+            append_jsonl(STATE / LEDGER, {"ts": ts, "kind": "short_split", "from": a["wallet"], "net_total_usdc": r6(net), **short_take_split(net, reserve_on)})
 
 def compact_line(p):
     line = {"ts": p["ts_local"], "mode": p["mode"], "px": p.get("price"),
@@ -1134,6 +1139,8 @@ def math_test():
     assert btc < 0.25 * (1 - 0.01 - SLIP) + 1e-12
     pend = ledger_pending([{"kind": "take_split", "from": "L1", "to_reserve_pending": 0.2}, {"kind": "forward_reserve", "from": "L1", "usdc": 0.05}])
     assert pend == {"L1": 0.15}
+    s3 = short_take_split(0.3)
+    assert s3 == {"to_longs_earmarked": 0.1, "to_reserve_pending": 0.1, "to_short_kept": 0.1} and ledger_pending([{"kind": "short_split", "from": "L1", **s3}]) == {"L1": 0.1}
     book = {"onions": [{"id": 1, "status": "open", "layers": [{"status": "open", "spent": 0.12, "token": 0.5, "fill_price": 0.24}]}]}
     v = long_view({"name": "L1", "take_pct": 1.0, "base_gap_pct": 3.0}, book, 80.0)
     assert v["layers"] == 1 and abs(v["next_add"] - 0.24 * 0.97) < 1e-9 and v["take"] > v["avg"]
@@ -1148,7 +1155,7 @@ def math_test():
     C["auto_open"] = False
     assert short_starter(sv, 0.22, 5.0, 20.0, 0.33) == (None, None)
     C["auto_open"] = keep
-    print("math-test OK: ladder sizes, x1.25 gaps, fee-inclusive take and buy-to-close lines, profit-forward ledger, closed short reopens at market")
+    print("math-test OK: ladder sizes, x1.25 gaps, fee-inclusive take and buy-to-close lines, profit-forward ledger, short take thirds, closed short reopens at market")
 
 DEFAULT_WALLETS = {"L1": (1.0, 3.0), "L2": (1.5, 4.0), "L3": (2.0, 5.0)}
 

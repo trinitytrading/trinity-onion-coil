@@ -3,8 +3,10 @@
 (--test-store, --withdraw, --yield-status and the Kamino USDC yield reserve are now in the published source itself,
 so nothing is patched here any more.) Checks that the installer carries them."""
 import re, shutil
-SRC = "/workspace/onion-runner-public/article/setup_neutral.py"
-OUT = "/workspace/onion-runner-easy/src/setup_neutral.py"
+from pathlib import Path
+HERE = Path(__file__).resolve().parent              # easy/ in the repo
+SRC = str(HERE.parent / "article" / "setup_neutral.py")
+OUT = str(HERE / "src" / "setup_neutral.py")
 t = open(SRC, encoding="utf-8").read()
 names = re.findall(r"^@@@ (\S+) \w+$", t, re.M)
 assert names[:2] == ["neutral.py", "neutral_yield.py"], names

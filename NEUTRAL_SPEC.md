@@ -16,14 +16,14 @@ Ambiguity / other candidates (not used, listed so the owner can overrule):
 | Candidate | Source | Rule | Why not the pick |
 |---|---|---|---|
 | Options-profit split | HOOD, Tue 11-17 ~12:15 PM ET (`DAILY_RESULTS_INDEX.md`, "Options-profit split") | 1/3 yield (STRC/SGOV), 1/3 growth cash, 1/3 set aside to withdraw | Options-only, includes a withdrawal third; Robinhood-specific |
-| Onion v1 takes | Strategy dogma, owner-approved 2026-11-15 | Long take: 1/3 short, 2/3 reserve (F9). Short take: 2/3 longs, 1/3 kept | Already in the runner. HOOD thirds is a refinement of it (see section 2) |
+| Onion v1 takes | Strategy dogma, owner-approved 2026-11-15 | Long take: 1/3 short, 2/3 reserve (F9). Short take (v1.0.1, owner-approved 2026-11-26): 1/3 longs, 1/3 reserve, 1/3 kept (was 2/3 longs, 1/3 kept) | Already in the runner. HOOD thirds is a refinement of it (see section 2) |
 | Neutral skim | FF doctrine, owner 2026-09-14 (`ff-wallets/neutral-yield-skim.json`) | 10% of closed profits to Neutral | Older Sept doctrine, superseded by thirds and by the onion |
 | Neutral venue (not a split) | Dogma "Neutral side (live)", 2026-11-15 12:56 PM ET | F5 Kamino main-market USDC supply only, no borrow | This is the venue the owner already runs, see section 3 |
 The owner said "see hood agent", so R1/R2 are the picks. Not ambiguous on the rule itself; the only judgment call is how it meets v1 (next section).
 
 ## 2. How thirds fit with the onion's v1 takes (key insight)
 - Long take, v1: 1/3 short, 2/3 reserve. HOOD thirds: 1/3 short (other side), 1/3 long (self), 1/3 neutral. **The short third is identical; v1's reserve 2/3 is simply cut into self-reinvest 1/3 + neutral 1/3.**
-- Short take, v1: 2/3 longs, 1/3 kept. HOOD thirds: 1/3 longs (other side), 1/3 short kept (self), 1/3 neutral. **Same idea: v1's 2/3-to-longs is cut into 1/3 longs + 1/3 neutral.**
+- Short take, v1.0.1: 1/3 longs, 1/3 reserve, 1/3 kept (v1.0.0 was 2/3 longs, 1/3 kept). HOOD thirds: 1/3 longs (other side), 1/3 short kept (self), 1/3 neutral. **Now identical: the runner's reserve third is the neutral third.**
 So "Trinity thirds" = v1 with the non-short/non-kept part split half to re-investing, half to Neutral. Only the neutral third ever moves on-chain; the other thirds stay in the trading wallet(s) as bookkeeping, exactly like v1's "kept" parts.
 Mode switch: `neutral.enabled=false` leaves v1 untouched. `true` = thirds. The owner's live F1-F9 system is not touched either way.
 

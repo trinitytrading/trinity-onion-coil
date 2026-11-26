@@ -9,7 +9,7 @@ Run commands 1 and 2 in the same folder (for example your Downloads folder).
 ## Windows (PowerShell)
 
 ```powershell
-[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12; Invoke-WebRequest -UseBasicParsing -Uri 'https://trinitytrading.xyz/onion/easy/Trinity-Onion-Setup.cmd' -OutFile Trinity-Onion-Setup.cmd; if ((Get-FileHash .\Trinity-Onion-Setup.cmd -Algorithm SHA256).Hash -ne '6EC18E9FDA3BEA8CEF0C56974510A6018AD168DB44C92731A33F62AB9D2993A3') { Remove-Item .\Trinity-Onion-Setup.cmd; throw 'SHA-256 mismatch: the file was deleted. Download it again from the official link.' }
+[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12; Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/trinitytrading/trinity-onion-coil/releases/download/v1.0.1/Trinity-Onion-Setup.cmd' -OutFile Trinity-Onion-Setup.cmd; if ((Get-FileHash .\Trinity-Onion-Setup.cmd -Algorithm SHA256).Hash -ne 'F2EFE3C3A71B1625A1EFF768D0FE640ED0B87BF41825CB33FB9AA3966DA4E4A8') { Remove-Item .\Trinity-Onion-Setup.cmd; throw 'SHA-256 mismatch: the file was deleted. Download it again from the official link.' }
 ```
 
 ```powershell
@@ -25,7 +25,7 @@ Command 2 installs Python if it is missing (unattended), unpacks the program int
 ## Linux (and Grok Bot)
 
 ```bash
-curl -fsSL -o trinity-onion-easy.zip 'https://trinitytrading.xyz/onion/easy/trinity-onion-easy.zip' && echo 'a42d5c8b933b69ffd688cbc11151fcdcfa272e6aaa0f0aac600dbbc78e01a93c  trinity-onion-easy.zip' | sha256sum -c
+curl -fsSL -o trinity-onion-easy.zip 'https://github.com/trinitytrading/trinity-onion-coil/releases/download/v1.0.1/trinity-onion-easy.zip' && echo '7c1514df2a32a123e54df54b96a6a7b2d358972889b4b05cfd1d19b4cec23031  trinity-onion-easy.zip' | sha256sum -c
 ```
 
 ```bash
@@ -56,11 +56,11 @@ Not financial advice. Hobby software, MIT license. Use a fresh wallet and tiny a
 
 ## Hosting (public download page)
 
-The files live at `https://trinitytrading.xyz/onion/easy/`. SHA-256 values are filled in by `build.py` from this template.
+The files live at `https://github.com/trinitytrading/trinity-onion-coil/releases/download/v1.0.1/`. SHA-256 values are filled in by `build.py` from this template.
 
 Files (see `dist/SHA256SUMS.txt`):
-- `Trinity-Onion-Setup.cmd`: **self-contained** (the program files ride inside it as a checked payload). Best for "download one file" and for the Windows 3-command path. SHA-256 `6EC18E9FDA3BEA8CEF0C56974510A6018AD168DB44C92731A33F62AB9D2993A3`.
-- `trinity-onion-easy.zip`: the same program files, for Linux and the Online launcher. SHA-256 `a42d5c8b933b69ffd688cbc11151fcdcfa272e6aaa0f0aac600dbbc78e01a93c`.
-- `Trinity-Onion-Setup-Online.cmd`: ~5 KB, small enough to paste into an article or gist. It downloads `trinity-onion-easy.zip` from `https://trinitytrading.xyz/onion/easy/trinity-onion-easy.zip` and refuses to run it unless its SHA-256 matches the one written in the launcher. Rebuild with `python3 build.py --zip-url https://trinitytrading.xyz/onion/easy/trinity-onion-easy.zip` after any source change.
+- `Trinity-Onion-Setup.cmd`: **self-contained** (the program files ride inside it as a checked payload). Best for "download one file" and for the Windows 3-command path. SHA-256 `F2EFE3C3A71B1625A1EFF768D0FE640ED0B87BF41825CB33FB9AA3966DA4E4A8`.
+- `trinity-onion-easy.zip`: the same program files, for Linux and the Online launcher. SHA-256 `7c1514df2a32a123e54df54b96a6a7b2d358972889b4b05cfd1d19b4cec23031`.
+- `Trinity-Onion-Setup-Online.cmd`: ~5 KB, small enough to paste into an article or gist. It downloads `trinity-onion-easy.zip` from `https://github.com/trinitytrading/trinity-onion-coil/releases/download/v1.0.1/trinity-onion-easy.zip` and refuses to run it unless its SHA-256 matches the one written in the launcher. Rebuild with `python3 build.py --zip-url https://github.com/trinitytrading/trinity-onion-coil/releases/download/v1.0.1/trinity-onion-easy.zip` after any source change.
 
 Limits to say honestly: the `.cmd` is **unsigned**, so SmartScreen shows "Windows protected your PC" and, if downloaded in a browser, the file carries the web "Mark of the Web". Signing needs a paid code-signing certificate (not planned). Browsers/antivirus sometimes flag any `.cmd` download: the zip and the Linux path are alternatives. Windows 10/11 only for the `.cmd` (needs PowerShell 5.1, built in). The unattended Python install uses winget (built into current Windows 10/11); without it command 2 prints the python.org link and stops. Linux command 2 does not install Python for you.
