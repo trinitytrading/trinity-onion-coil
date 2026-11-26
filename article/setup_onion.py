@@ -454,7 +454,7 @@ def run_tty(cmd):
 
 
 FILES = r'''
-@@@ onion_runner.py 6871ea28668e9b79
+@@@ onion_runner.py 0000aa573be935d9
 #!/usr/bin/env python3
 """
 Onion runner: a local, agent-free, fully on-chain Solana ladder trader (Jupiter swaps).
@@ -981,6 +981,11 @@ def short_take_split(net, reserve_on=True):
     """Short take (buy to close) in thirds: 1/3 longs, 1/3 reserve (batched forward; stays if no reserve), 1/3 stays."""
     third = r6(net / 3)
     return {"to_longs_earmarked": third, "to_reserve_pending": third if reserve_on else 0, "to_short_kept": r6(net - (2 if reserve_on else 1) * third)}
+def long_take_split(net, reserve_on=True):
+    """Long take (sell to close) in thirds, the mirror of the short: 1/3 short side, 1/3 reserve (batched forward;
+    stays if no reserve), 1/3 stays on the long as cash for its next adds."""
+    third = r6(net / 3)
+    return {"to_short_kept": third, "to_reserve_pending": third if reserve_on else 0, "to_long_kept": r6(net - (2 if reserve_on else 1) * third)}
 def read_ledger():
     p = STATE / LEDGER
     out = []
@@ -1275,9 +1280,8 @@ def apply_fill(a, rec, books, short, sol_px, pkt):
         save_json(book_path(w), b)
         append_jsonl(STATE / LEDGER, {"ts": ts, "kind": "long_sell_to_close", "wallet": l, "onion": o["id"], "sold": r6(td),
                                       "usdc_received": r6(ud), "committed_usdc": r6(cost), "net_profit_usdc": r6(net), "sig": rec["sig"]})
-        if net > 0:   # long take split: 1/3 to the short side (stays in the wallet), 2/3 to the reserve
-            append_jsonl(STATE / LEDGER, {"ts": ts, "kind": "take_split", "from": l, "net_total_usdc": r6(net),
-                                          "to_short_kept": r6(net / 3), "to_reserve_pending": r6(net * 2 / 3) if reserve_on else 0})
+        if net > 0:   # long take split, thirds (mirror of the short): 1/3 short side, 1/3 reserve (batched forward), 1/3 stays on the long
+            append_jsonl(STATE / LEDGER, {"ts": ts, "kind": "take_split", "from": l, "net_total_usdc": r6(net), **long_take_split(net, reserve_on)})
     elif kind == "short_sell_to_open":
         sh = short
         if sh.get("status") == "closed":
@@ -1597,6 +1601,9 @@ def math_test():
     assert pend == {"L1": 0.15}
     s3 = short_take_split(0.3)
     assert s3 == {"to_longs_earmarked": 0.1, "to_reserve_pending": 0.1, "to_short_kept": 0.1} and ledger_pending([{"kind": "short_split", "from": "L1", **s3}]) == {"L1": 0.1}
+    l3 = long_take_split(0.3)
+    assert l3 == {"to_short_kept": 0.1, "to_reserve_pending": 0.1, "to_long_kept": 0.1} and ledger_pending([{"kind": "take_split", "from": "L2", **l3}]) == {"L2": 0.1}
+    assert long_take_split(0.3, reserve_on=False)["to_long_kept"] == 0.2 and abs(sum(long_take_split(0.07).values()) - 0.07) < 1e-12
     book = {"onions": [{"id": 1, "status": "open", "layers": [{"status": "open", "spent": 0.12, "token": 0.5, "fill_price": 0.24}]}]}
     v = long_view({"name": "L1", "take_pct": 1.0, "base_gap_pct": 3.0}, book, 80.0)
     assert v["layers"] == 1 and abs(v["next_add"] - 0.24 * 0.97) < 1e-9 and v["take"] > v["avg"]
@@ -1611,7 +1618,7 @@ def math_test():
     C["auto_open"] = False
     assert short_starter(sv, 0.22, 5.0, 20.0, 0.33) == (None, None)
     C["auto_open"] = keep
-    print("math-test OK: ladder sizes, x1.25 gaps, fee-inclusive take and buy-to-close lines, profit-forward ledger, short take thirds, closed short reopens at market")
+    print("math-test OK: ladder sizes, x1.25 gaps, fee-inclusive take and buy-to-close lines, profit-forward ledger, long and short take thirds, closed short reopens at market")
 
 DEFAULT_WALLETS = {"L1": (1.0, 3.0), "L2": (1.5, 4.0), "L3": (2.0, 5.0)}
 

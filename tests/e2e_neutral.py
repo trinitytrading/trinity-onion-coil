@@ -1,10 +1,22 @@
 #!/usr/bin/env python3
-"""Neutral reserve: unit + gates + end-to-end with a MOCKED chain. Run from a folder that contains onion_runner.py, neutral.py, neutral_panel.html.
+"""Neutral reserve: unit + gates + end-to-end with a MOCKED chain.
+Runs offline from a fresh clone:  python tests/e2e_neutral.py   (from the repo root or anywhere).
+It copies onion_runner.py, neutral.py, neutral_yield.py and neutral_panel.html from the repo root into a fresh temp
+folder and runs there, so state/, logs/, packets/, keys/ and config.json are written ONLY in that temp folder (never in
+your repo or your live runner folder). Set ONION_TEST_DIR to choose the folder; KEEP_TEST_DIR=1 keeps it afterwards.
 No network, no keys, no transactions. Prints PASS/FAIL rows and a summary table."""
 import json, os, sys, tempfile, threading, time, urllib.request, urllib.error, shutil, io, contextlib
 from pathlib import Path
-HERE = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parent.parent          # repo root (this file lives in tests/)
+if not (ROOT / "onion_runner.py").exists():            # old layout: the modules sit next to this file
+    ROOT = Path(__file__).resolve().parent
+HERE = Path(os.environ.get("ONION_TEST_DIR") or tempfile.mkdtemp(prefix="onion-e2e-neutral-")).resolve()
+HERE.mkdir(parents=True, exist_ok=True)
+assert HERE != ROOT, "refusing to run inside the repo root; use a temp folder"
+for _n in ("onion_runner.py", "neutral.py", "neutral_yield.py", "neutral_panel.html"):
+    shutil.copy2(ROOT / _n, HERE / _n)
 sys.path.insert(0, str(HERE))
+print(f"test folder: {HERE}")
 import onion_runner as R
 import neutral as N
 
@@ -289,4 +301,6 @@ for gr in dict.fromkeys(x[0] for x in ROWS):
     rs = [x for x in ROWS if x[0] == gr]; print(f"| {gr} | {sum(1 for x in rs if x[2])} | {len(rs)} |")
 bad = [x for x in ROWS if not x[2]]
 print(f"TOTAL {len(ROWS) - len(bad)}/{len(ROWS)} passed")
+if not os.environ.get("ONION_TEST_DIR") and not os.environ.get("KEEP_TEST_DIR"):
+    shutil.rmtree(HERE, ignore_errors=True)
 sys.exit(1 if bad else 0)

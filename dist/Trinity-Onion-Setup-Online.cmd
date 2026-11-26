@@ -2,8 +2,8 @@
 setlocal EnableExtensions DisableDelayedExpansion
 title Trinity Onion - Easy Setup
 set "SELF=%~f0"
-set "ZIPSHA=7C1514DF2A32A123E54DF54B96A6A7B2D358972889B4B05CFD1D19B4CEC23031"
-set "ZIPURL=https://github.com/trinitytrading/trinity-onion-coil/releases/download/v1.0.1/trinity-onion-easy.zip"
+set "ZIPSHA=3A5B4762DF398CB1EFE1D0E82028177D4A33215BC12178BE917514E70D9CFC0B"
+set "ZIPURL=https://github.com/trinitytrading/trinity-onion-coil/releases/download/v1.0.2/trinity-onion-easy.zip"
 set "APP=%USERPROFILE%\TrinityOnion"
 if defined TRINITY_HOME set "APP=%TRINITY_HOME%"
 set "AUTO="
