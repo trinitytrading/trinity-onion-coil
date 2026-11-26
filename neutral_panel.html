@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="tcp-token" content="__TCP_TOKEN__">
+<title>Trinity Neutral Reserve</title>
+<style>
+:root{--bg:#04050c;--p:#0a0e1d;--p2:#0f1530;--ln:#1c2547;--tx:#d9e3ff;--mu:#7b88b8;--cy:#2ef2ff;--mg:#ff3df2;--gd:#ffc94d;--gr:#3dff9a;--rd:#ff4d6d;--vi:#9b7bff}
+*{box-sizing:border-box}html,body{margin:0;background:radial-gradient(1000px 500px at 15% -10%,#14123a 0,transparent 60%),radial-gradient(800px 450px at 110% 10%,#0b2a3a 0,transparent 55%),var(--bg);color:var(--tx);font:13px/1.45 "Segoe UI",system-ui,sans-serif;min-height:100%}
+.wrap{max-width:1100px;margin:0 auto;padding:14px 18px 40px}
+header{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:8px 4px 14px;border-bottom:1px solid var(--ln)}
+h1{margin:0;font-size:19px;letter-spacing:.3em;font-weight:700;background:linear-gradient(90deg,var(--cy),var(--vi),var(--mg));-webkit-background-clip:text;background-clip:text;color:transparent}
+h1 small{display:block;color:var(--mu);letter-spacing:.2em;font-size:10px;-webkit-text-fill-color:var(--mu)}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}
+.chip{padding:4px 10px;border-radius:999px;border:1px solid var(--ln);background:var(--p);font-weight:600;font-size:12px;white-space:nowrap}
+.chip.ok{border-color:var(--gr);color:var(--gr)}.chip.warn{border-color:var(--gd);color:var(--gd)}.chip.bad{border-color:var(--rd);color:var(--rd)}.chip.cy{border-color:var(--cy);color:var(--cy)}
+.grid{display:grid;gap:14px;margin-top:14px;grid-template-columns:1.1fr 1fr}
+@media(max-width:900px){.grid{grid-template-columns:1fr}}
+.card{background:linear-gradient(180deg,var(--p2),var(--p));border:1px solid var(--ln);border-radius:14px;padding:12px 14px}
+.card h2{margin:0 0 8px;font-size:11px;letter-spacing:.25em;color:var(--mu);font-weight:700;text-transform:uppercase}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-variant-numeric:tabular-nums}.kv span:nth-child(odd){color:var(--mu)}.kv span:nth-child(even){text-align:right}
+.pos{color:var(--gr)}.neg{color:var(--rd)}.mu{color:var(--mu)}.small{font-size:11px;color:var(--mu)}.mono{font-family:Consolas,ui-monospace,monospace;font-size:11px}
+.bar{height:14px;border-radius:7px;background:#121a36;border:1px solid var(--ln);overflow:hidden;margin:6px 0}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--cy),var(--vi))}
+.thirds{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0}
+.third{border:1px solid var(--ln);border-radius:10px;padding:8px;text-align:center;background:#0c1228}
+.third b{display:block;font-size:17px;font-variant-numeric:tabular-nums}.third span{font-size:11px;color:var(--mu);letter-spacing:.08em}
+.third.n{border-color:var(--cy);box-shadow:0 0 14px #2ef2ff33}.third.n b{color:var(--cy)}
+.btn{padding:8px 14px;border-radius:9px;border:1px solid var(--ln);background:#121a36;color:var(--tx);font-weight:700;cursor:pointer}
+.btn:hover{border-color:var(--cy)}.btn.go{border-color:var(--gr);color:var(--gr)}.btn:disabled{opacity:.35;cursor:not-allowed}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px}
+.sw{display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px solid #151d3b;margin-top:10px}.sw .lab{flex:1}.sw .lab b{display:block}.sw .lab i{font-style:normal;color:var(--mu);font-size:11px}
+.tg{width:54px;height:28px;border-radius:999px;border:1px solid var(--ln);background:#1a2140;position:relative;cursor:pointer;flex:none}
+.tg::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#56608c;transition:.2s}.tg.on{background:#0d3b3f;border-color:var(--cy)}.tg.on::after{left:29px;background:var(--cy)}
+.prob{border:1px solid var(--rd);background:#2a0b14;color:#ffd0d8;border-radius:10px;padding:7px 10px;margin:6px 0}
+.note{border:1px solid var(--gd);background:#2a220a;color:#ffe9b0;border-radius:10px;padding:7px 10px;margin:6px 0}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{padding:5px 6px;border-bottom:1px solid #151d3b;text-align:right;white-space:nowrap}th:first-child,td:first-child{text-align:left}th{color:var(--mu);font-weight:600;font-size:11px;letter-spacing:.08em}
+pre{white-space:pre-wrap;margin:6px 0 0;color:#b9c6f5;font-size:11px}
+#modal{position:fixed;inset:0;background:#000b;display:none;align-items:center;justify-content:center;z-index:9}
+#modal .box{background:var(--p2);border:1px solid var(--cy);border-radius:14px;padding:18px;max-width:520px;width:92%}
+#modal input{width:100%;padding:8px;border-radius:8px;border:1px solid var(--ln);background:#0a0e1d;color:var(--tx);font:700 15px Consolas,monospace;margin:8px 0}
+#toast{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);background:#12204a;border:1px solid var(--cy);border-radius:10px;padding:8px 14px;display:none;z-index:10}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+ <h1>NEUTRAL RESERVE<small>TRINITY ONION COIL - PART 3</small></h1>
+ <div class="chips" id="chips"></div>
+</header>
+<div id="probs"></div>
+<div class="grid">
+ <div class="card">
+  <h2>Split preview (verified profit waiting)</h2>
+  <div id="prev"></div>
+  <div class="row"><button class="btn go" id="store" disabled>Store profits</button><button class="btn" id="refresh">Re-verify on-chain</button><span class="small" id="stale"></span></div>
+  <div class="sw"><div class="lab"><b>Auto-store</b><i>Moves the neutral third by itself every 5 minutes once it is at least the minimum. Needs live trading ON.</i></div><div class="tg" id="auto"></div></div>
+ </div>
+ <div class="card">
+  <h2>Reserve gauge</h2>
+  <div id="gauge"></div>
+ </div>
+</div>
+<div class="grid" style="grid-template-columns:1fr">
+ <div class="card"><h2>Stored so far</h2><div id="hist"></div><pre id="job"></pre></div>
+</div>
+<p class="small">Default reserve: the neutral third is deposited from your own trading wallet into Kamino Lend's USDC reserve (main market). The receipt token stays in that same wallet and earns the variable supply APY; no borrow, no obligation, no swap. Optional address mode sends USDC to a separate address you own instead. Lending carries smart-contract risk. Not financial advice.</p>
+</div>
+<div id="modal"><div class="box"><h2 style="margin:0 0 6px;color:var(--cy)" id="mt"></h2><div id="mb" class="small" style="font-size:13px;color:var(--tx)"></div><input id="mi" autocomplete="off" spellcheck="false"><div class="row"><button class="btn go" id="mok">Confirm</button><button class="btn" id="mno">Cancel</button></div></div></div>
+<div id="toast"></div>
+<script>
+const TOKEN=document.querySelector('meta[name=tcp-token]').content;let S=null;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const usd=x=>x==null?"-":"$"+(+x).toFixed(4);
+function toast(t){const e=$("toast");e.textContent=t;e.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display="none",5000)}
+async function api(p,body){const r=await fetch(p,{method:body?"POST":"GET",headers:{"X-TCP-Token":TOKEN,"Content-Type":"application/json"},body:body?JSON.stringify(body):undefined});const j=await r.json();if(!r.ok)throw new Error(j.error||r.status);return j}
+function ask(title,html,word){return new Promise(res=>{$("mt").textContent=title;$("mb").innerHTML=html;$("mi").value="";$("mi").placeholder="type "+word;$("modal").style.display="flex";$("mi").focus();
+ const done=v=>{$("modal").style.display="none";$("mok").onclick=$("mno").onclick=null;res(v)};$("mok").onclick=()=>done($("mi").value.trim()===word);$("mno").onclick=()=>done(false)})}
+function render(){
+ const s=S,v=s.view,pv=v&&v.preview,ch=[];
+ ch.push(`<span class="chip ${s.enabled?"ok":"warn"}">NEUTRAL ${s.enabled?"ON":"OFF"}</span>`,`<span class="chip ${s.live?"ok":"warn"}">${s.live?"LIVE":"DRY-RUN: simulate only"}</span>`,`<span class="chip ${s.auto_store?"cy":""}">AUTO-STORE ${s.auto_store?"ON":"OFF"}</span>`);
+ if(s.mode==="yield")ch.push(`<span class="chip cy">RESERVE: KAMINO USDC YIELD</span>`);if(s.address)ch.push(`<span class="chip mono">reserve ${esc(s.address)}</span>`);if(s.demo)ch.push('<span class="chip bad">DEMO DATA</span>');
+ $("chips").innerHTML=ch.join("");
+ let pr="";(v&&v.problems||[]).forEach(p=>pr+=`<div class="prob">${esc(p)}</div>`);if(s.halt)pr+='<div class="prob">state/HALT.json exists: the runner stopped itself. Clear it in the Trinity Control Panel after you read it.</div>';
+ (v&&v.notes||[]).forEach(p=>pr+=`<div class="note">${esc(p)}</div>`);if(!v)pr+='<div class="note">No preview yet. Press Re-verify on-chain.</div>';
+ $("probs").innerHTML=pr;
+ if(pv){const t=pv.thirds;let h=`<div class="kv"><span>Unstored verified profit</span><span class="pos">${usd(pv.unstored_basis)}</span><span>Closes waiting</span><span>${Object.values(pv.wallets).reduce((a,w)=>a+w.closes.length,0)}</span></div>
+  <div class="thirds"><div class="third"><b>${usd(t.long)}</b><span>LONG REINVEST</span></div><div class="third"><b>${usd(t.short)}</b><span>SHORT FUND</span></div><div class="third n"><b>${usd(t.neutral)}</b><span>NEUTRAL RESERVE</span></div></div>
+  <div class="small">Long and short thirds stay in your wallets as bookkeeping. Only the neutral third moves, as USDC.</div><table style="margin-top:6px"><tr><th>Wallet</th><th>Moves</th><th>Status</th></tr>`;
+  for(const[w,d]of Object.entries(pv.wallets))h+=`<tr><td>${esc(w)}</td><td class="${d.go?"pos":"mu"}">${usd(d.move)}</td><td class="small" style="text-align:right;white-space:normal">${d.go?"ready":esc(d.reason)}</td></tr>`;
+  h+="</table>";if(pv.skipped_unverified.length)h+=`<div class="note">${pv.skipped_unverified.length} close(s) not counted: the chain has not confirmed every transaction of that trade yet.</div>`;
+  $("prev").innerHTML=h}else $("prev").innerHTML='<span class="mu">-</span>';
+ const can=!!(pv&&pv.can_store)&&!(v.problems&&v.problems.length)&&!s.stale;$("store").disabled=!can;$("store").title=can?"":(s.stale?"The ledger changed: Re-verify first":(pv&&pv.why_not)||"Nothing to store");
+ $("stale").textContent=s.stale?"Ledger changed since the last check: re-verify.":(v?"Checked "+v.ts:"");
+ $("auto").className="tg"+(s.auto_store?" on":"");
+ const y=v&&v.yield,g=v&&v.gauge;if(y){const apy=y.supply_apy==null?"-":(100*y.supply_apy).toFixed(2)+"%";let w="";for(const[k,p]of Object.entries(y.wallets||{}))if(p.exists)w+=`<span>${esc(k)} receipt</span><span>${p.ctoken.toFixed(6)} kUSDC = ${usd(p.usdc_value)}</span>`;
+  $("gauge").innerHTML=`<div style="font-size:26px;font-weight:800;color:var(--cy)">${usd(y.value_now)}</div><div class="small">USDC earning in ${esc(y.venue)}, held by your own wallet</div><div class="bar"><i style="width:${Math.min(100,(g&&g.pct_of_funds)||0)}%"></i></div>
+  <div class="kv"><span>Supply APY now</span><span class="pos">${apy}</span><span>Deposited (stores + tests - withdrawals)</span><span>${usd(y.deposited)}</span><span>Earned so far</span><span class="${y.earned>=0?"pos":"neg"}">${usd(y.earned)}</span><span>Tracks records</span><span class="${y.tracks_ledger?"pos":"neg"}">${y.tracks_ledger?"yes":"NO"}</span>${w}</div>
+  <div class="small" style="margin-top:6px">APY is variable. Withdraw any time, back to the same wallet: <span class="mono">python neutral.py --withdraw all</span> (type WITHDRAW).${y.tracks_ledger?"":" The position does not match this tool's records: a deposit or withdrawal happened outside it. Shown, never auto-corrected."}</div>`}
+ else if(g){const pct=Math.min(100,(g.pct_of_funds||0));$("gauge").innerHTML=`<div style="font-size:26px;font-weight:800;color:var(--cy)">${usd(g.onchain)}</div><div class="small">USDC in the reserve, on-chain</div><div class="bar"><i style="width:${pct}%"></i></div>
+  <div class="kv"><span>Share of your USDC</span><span>${g.pct_of_funds==null?"-":g.pct_of_funds.toFixed(1)+"%"}</span><span>Ledger says stored</span><span>${usd(g.ledger_expected)}</span><span>Difference</span><span class="${g.tracks_ledger?"pos":"neg"}">${usd(g.gap)}</span><span>Tracks ledger</span><span class="${g.tracks_ledger?"pos":"neg"}">${g.tracks_ledger?"yes":"NO"}</span></div>
+  <div class="small" style="margin-top:6px">${g.tracks_ledger?"The reserve matches what was stored.":"A deposit or withdrawal happened outside this tool (or you parked USDC in a lending vault: set neutral.parked_elsewhere_usd in config.json). It is shown, never auto-corrected."}</div>`}
+ else $("gauge").innerHTML=`<div class="small">Stored so far (ledger): <b>${usd(s.state.stored_usdc)}</b><br>Reserve balance appears after Re-verify.</div>`;
+ const st=s.state;let h=`<div class="kv"><span>Stored in the reserve</span><span class="pos">${usd(st.stored_usdc)}</span><span>Long reinvest (bookkeeping)</span><span>${usd(st.long_cash_earmark)}</span><span>Short fund (bookkeeping)</span><span>${usd(st.short_fund_earmark)}</span><span>Store events</span><span>${st.stores}</span></div>`;
+ if(s.history.length){h+='<table style="margin-top:8px"><tr><th>When</th><th>Wallet</th><th>Neutral USDC</th><th>Transaction</th></tr>';s.history.forEach(e=>{const sig=(e.tx||[])[0]||"";const link=sig&&!sig.startsWith("DEMO")?`<a style="color:var(--cy)" target="_blank" rel="noopener" href="https://solscan.io/tx/${esc(sig)}">${esc(sig.slice(0,8))}..</a>`:esc(sig||"-");h+=`<tr><td>${esc(e.ts)}</td><td>${esc(e.wallet)}</td><td>${usd(e.neutral_moved)}</td><td>${link}</td></tr>`});h+="</table>"}
+ $("hist").innerHTML=h;const j=s.job||{};$("job").textContent=j.state&&j.state!=="idle"?(j.state==="running"?"working: "+(j.label||"")+" ...":(j.out||"")+(j.err?"\n"+j.err:"")):"";
+}
+async function load(){try{S=await api("/api/neutral");render()}catch(e){$("probs").innerHTML='<div class="prob">'+esc(e.message)+"</div>"}}
+$("refresh").onclick=async()=>{try{await api("/api/refresh",{});toast("Re-verifying closes on-chain...")}catch(e){toast(e.message)}load()};
+$("store").onclick=async()=>{const pv=S.view.preview,yl=S.mode==="yield";let b=yl?"<p>Deposits the neutral third of verified profit, as USDC, into Kamino's USDC reserve. The receipt stays in the same wallet and earns yield:</p><ul>":"<p>Moves the neutral third of verified profit, as USDC, from your own trading wallet to your own reserve:</p><ul>";
+ for(const[w,d]of Object.entries(pv.wallets))if(d.go)b+=`<li>${esc(w)}: <b>${usd(d.move)}</b> ${yl?"into Kamino USDC (stays in "+esc(w)+")":"to "+esc(S.address)}</li>`;
+ b+=`</ul><p>${S.demo?"DEMO data: this writes a sample row and sends nothing on-chain.":(S.live?"It simulates first, then sends once. Network fee about $0.001.":"Live is OFF, so this only simulates and writes nothing.")}</p><p>Type <b>STORE</b> to confirm.</p>`;
+ if(await ask("Store profits",b,"STORE")){try{await api("/api/store",{confirm:"STORE"});toast("Working...")}catch(e){toast(e.message)}load()}};
+$("auto").onclick=async()=>{try{if(S.auto_store){await api("/api/auto",{value:false})}else if(await ask("Turn auto-store ON","<p>The neutral third will move by itself every 5 minutes whenever it is at least "+usd(S.min_move_usd)+" and live trading is ON. Nothing else changes.</p><p>Type <b>AUTO</b> to confirm.</p>","AUTO")){await api("/api/auto",{value:true,confirm:"AUTO"})}}catch(e){toast(e.message)}load()};
+load();setInterval(load,4000);
+</script>
+</body>
+</html>
