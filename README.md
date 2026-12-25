@@ -48,10 +48,23 @@ cp config.fleet.example.json config.fleet.json     # fleet kit
 python fleet_runner.py --math-test
 python fleet_runner.py --verify-mints
 python fleet_runner.py --plan
+python fleet_runner.py --generate-wallets --path vanguard
 python fleet_runner.py --onboard
-python fleet_runner.py --deploy --path vanguard --deposited 20
+python fleet_runner.py --deploy --path vanguard --deposited 20 --confirm-backup
 python onion_runner.py --math-test
 ```
+
+## Your Keys, Your Control
+
+```bash
+python fleet_runner.py --generate-wallets --path vanguard   # 3 ships; use --path armada for 30
+```
+
+Or open the Command Center and click **Generate Fresh Wallets** / **Use Existing Public Addresses**. Keypairs are created on this computer. Each secret is saved as `keys/<ship>.json` with owner-only `0600` permissions. Only public addresses are written to `config.fleet.json` and state. Private keys are never logged, never written to trade ledgers, and never sent off `127.0.0.1`.
+
+In the Command Center you can reveal/copy a Phantom/Solflare Base58 private key (auto-hides after 30 seconds), download a local backup bundle, and you must check **I have backed up my wallet keys offline** before **Deploy Fleet** unlocks.
+
+Day-one guards: if a ship drops below **0.005 SOL**, new coil layers pause and a banner names the ship. Settings accepts a custom Helius/QuickNode RPC URL, with public Solana RPC fallback and exponential backoff.
 
 Live trading is **OFF**. `python fleet_runner.py --live` **refuses** unless you pass `--unlock-live` and type `LIVE`. Private keys stay in `keys/` on your computer and are never printed or logged.
 
@@ -96,6 +109,20 @@ Unlevered `STRCx` sits beside the liquid USDC reserve. No borrow. Dry-run accoun
 python fleet_runner.py --plan-strcx
 ```
 
+## How to Use the Simulator, Walk-Forward & Backtest Lab
+
+Open the Command Center **Simulator & Lab** tab, or:
+
+```bash
+python fleet_runner.py --simulate --regime sideways --days 90
+python fleet_runner.py --backtest --regime crash_heal --vol 2 --days 90
+python fleet_runner.py --walk-forward --path vanguard
+python fleet_runner.py --compare --take-pct 2.0 --span-pct 12
+python fleet_runner.py --optimize-recent --regime sideways --days 90
+```
+
+Pick Bull, Bear, Sideways Chop, or Crash & Self-Heal, volatility 1×/2×/3×, and $20 Vanguard / $90 Armada / custom capital. **Strategy Control Center** lets you keep Trinity Default (1.25% take, 15% span, 0.5/1/2/4/8, 9 nested layers, 25 bps) or edit those variables, compare side by side on the same dates, and save validated settings to local `config.json`. **Optimize on Recent Days** scans recent ATR and previews a candidate span and take-profit against Trinity Default; it never auto-applies. Hard anti-add-loop floors stay visible: add step ≥ 1.5%, span ≥ 8%, take ≥ max(0.75%, 3× fee), plus a 1-day cooldown and 1.5% price-separation guard. Manual or optimized inputs that violate those floors are rejected or clamped. Every number is **Simulated / Example Data — Not financial advice.** Simulated rows never invent a real transaction signature.
+
 ## Captain's Manual
 
 ```bash
@@ -122,6 +149,7 @@ python tests/test_fleet_kit.py
 python tests/e2e_yield.py
 python tests/e2e_neutral.py
 python fleet_runner.py --dry-run
+python fleet_runner.py --backtest --days 30
 python scripts/generate_captains_manual.py
 ```
 

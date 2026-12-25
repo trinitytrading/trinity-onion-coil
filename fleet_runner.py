@@ -6,6 +6,11 @@ Solana Sailors Fleet Kit runner.
   python fleet_runner.py --plan                 # Phase 1 3-Ship Vanguard funding plan (dry-run)
   python fleet_runner.py --plan-armada          # Phase 2 30-Ship scaffold (verified mints only)
   python fleet_runner.py --onboard              # Fund → Deploy summary: addresses, target, balances
+  python fleet_runner.py --generate-wallets --path vanguard|armada
+  python fleet_runner.py --simulate --regime sideways --days 90
+  python fleet_runner.py --backtest --regime bull --days 180 --vol 2
+  python fleet_runner.py --walk-forward --path vanguard
+  python fleet_runner.py --optimize-recent --regime sideways --days 90
   python fleet_runner.py --deploy               # allocate ratios and activate coils (dry-run)
   python fleet_runner.py --path vanguard|armada
   python fleet_runner.py --deposited 20
@@ -41,6 +46,11 @@ from fleet.planner import inspect_nested, plan_phase1, plan_phase2, plan_ship, p
 from fleet.sizing import assert_no_thousand_x_drift, cost_slippage_guard, ui_to_raw
 from fleet.state import load_fleet, save_fleet
 from fleet.strcx import verify_strcx
+from fleet.simulator import (
+    StrategyError, compare_strategies, optimize_recent_days, run_backtest,
+    run_simulation, save_strategy_config, validate_strategy, walk_forward,
+)
+from fleet.wallets import WalletError, generate_fleet_wallets, public_wallet_rows
 
 
 def math_test():
@@ -119,6 +129,25 @@ def main():
     ap.add_argument("--path", default="vanguard", choices=["vanguard", "armada"])
     ap.add_argument("--deposited", type=float, default=None)
     ap.add_argument("--spawn-fleet", action="store_true", help="recommend / allocate the next horizontal fleet")
+    ap.add_argument("--generate-wallets", action="store_true")
+    ap.add_argument("--confirm-backup", action="store_true", help="required before --deploy after generating wallets")
+    ap.add_argument("--simulate", action="store_true")
+    ap.add_argument("--backtest", action="store_true")
+    ap.add_argument("--walk-forward", action="store_true")
+    ap.add_argument("--regime", default="sideways", choices=["bull", "bear", "sideways", "crash_heal"])
+    ap.add_argument("--days", type=int, default=90)
+    ap.add_argument("--vol", type=float, default=1.0)
+    ap.add_argument("--custom-usd", type=float, default=None)
+    ap.add_argument("--take-pct", type=float, default=None)
+    ap.add_argument("--span-pct", type=float, default=None)
+    ap.add_argument("--multipliers", default=None)
+    ap.add_argument("--max-nested", type=int, default=None)
+    ap.add_argument("--fee-bps", type=float, default=None)
+    ap.add_argument("--strcx-pct", type=float, default=None)
+    ap.add_argument("--compare", action="store_true")
+    ap.add_argument("--optimize-recent", action="store_true", help="scan recent ATR and preview span/take vs Trinity Default")
+    ap.add_argument("--save-strategy", action="store_true")
+    ap.add_argument("--trinity-default", action="store_true")
     ap.add_argument("--verify-mints", action="store_true")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--live", action="store_true")
@@ -177,6 +206,66 @@ def main():
         print(json.dumps(plan_strcx(), indent=2))
         return
 
+    strat = None
+    if not args.trinity_default:
+        raw = {}
+        if args.take_pct is not None: raw["take_gross_pct"] = args.take_pct
+        if args.span_pct is not None: raw["span_pct"] = args.span_pct
+        if args.multipliers: raw["multipliers"] = args.multipliers
+        if args.max_nested is not None: raw["max_nested"] = args.max_nested
+        if args.fee_bps is not None: raw["fee_bps"] = args.fee_bps
+        if args.strcx_pct is not None: raw["strcx_pct"] = args.strcx_pct
+        if args.custom_usd is not None: raw["capital_usd"] = args.custom_usd
+        if raw:
+            raw["mode"] = "custom"
+            strat = raw
+
+    if strat:
+        try:
+            strat = validate_strategy(strat)
+        except StrategyError as e:
+            print(json.dumps({"error": str(e), "blocked": True}, indent=2))
+            sys.exit(2)
+
+    if args.save_strategy:
+        try:
+            print(json.dumps(save_strategy_config(BASE, strat or {}), indent=2))
+        except StrategyError as e:
+            print(json.dumps({"error": str(e), "blocked": True}, indent=2))
+            sys.exit(2)
+        return
+    if args.optimize_recent:
+        print(json.dumps(optimize_recent_days(args.regime, args.days, args.vol, args.path, args.custom_usd, strat), indent=2))
+        return
+    if args.compare:
+        print(json.dumps(compare_strategies(args.regime, args.days, args.vol, args.path, args.custom_usd, strat), indent=2))
+        return
+    if args.simulate:
+        print(json.dumps(run_simulation(args.regime, args.days, args.vol, args.path, args.custom_usd, strategy=strat), indent=2))
+        return
+    if args.backtest:
+        print(json.dumps(run_backtest(args.regime, args.days, args.vol, args.path, args.custom_usd, strategy=strat), indent=2))
+        return
+    if args.walk_forward:
+        print(json.dumps(walk_forward(args.path, args.custom_usd, args.vol, strategy=strat), indent=2))
+        return
+
+    if args.generate_wallets:
+        try:
+            out = generate_fleet_wallets(BASE, args.path)
+        except WalletError as e:
+            print(json.dumps({"ok": False, "error": str(e)}))
+            sys.exit(2)
+        # Public addresses only. Never print secret keys.
+        print(json.dumps({
+            "ok": True,
+            "path": out["path"],
+            "count": out["count"],
+            "ships": out["ships"],
+            "note": out["note"] + " Run with the Command Center to reveal/copy Base58 keys locally.",
+        }, indent=2))
+        return
+
     fleet = load_fleet(BASE)
     cfg = {}
     cfg_path = BASE / "config.fleet.json"
@@ -232,6 +321,15 @@ def main():
         deposited = args.deposited
         if deposited is None:
             deposited = float((fleet.get("onboarding") or {}).get("deposited_usd") or 0.0)
+        if args.confirm_backup:
+            fleet["keys_backed_up"] = True
+            save_fleet(BASE, fleet)
+        if not fleet.get("keys_backed_up"):
+            print(json.dumps({
+                "ok": False, "mode": "dry-run",
+                "error": "Deploy Fleet locked: back up wallet keys offline, then pass --confirm-backup.",
+            }, indent=2))
+            sys.exit(2)
         if deposited + 1e-12 < spec["baseline_usd"]:
             print(json.dumps({
                 "ok": False, "mode": "dry-run",

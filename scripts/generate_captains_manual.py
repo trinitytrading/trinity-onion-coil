@@ -297,10 +297,56 @@ def build():
     story.append(Spacer(1, 8))
     story.append(Diagram("scaling"))
 
+    story.append(Paragraph("7. Your Keys, Your Control", h))
+    story.append(Paragraph(
+        "On day one, open the Command Center and click <b>Generate Fresh Wallets</b> "
+        "(3 ships for the Vanguard, 30 for the Armada) or <b>Use Existing Public Addresses</b>. "
+        "The same job is <font face='Courier'>python fleet_runner.py --generate-wallets --path vanguard</font>. "
+        "Keypairs are created on your computer. Secrets are stored in gitignored <font face='Courier'>keys/&lt;ship&gt;.json</font> "
+        "with owner-only permissions. Only public addresses are written to config and state. "
+        "Private keys are never logged and never leave 127.0.0.1.", body))
+    story.append(Paragraph(
+        "Each ship row stays masked. <b>Reveal / Copy Base58 Private Key</b> shows the Phantom/Solflare format "
+        "for 30 seconds, then hides it again. <b>Download Local Backup Bundle</b> saves the keys to your computer. "
+        "Store that file offline. Check <b>I have backed up my wallet keys offline</b> before Deploy Fleet unlocks.", body))
+    story.append(Paragraph(
+        "Two day-one guards: if a ship’s SOL falls below <b>0.005 SOL</b>, new coil layers pause and a banner names the ship. "
+        "Settings accepts a custom Helius or QuickNode RPC URL. If that endpoint rate-limits, the kit falls back to the public Solana RPC "
+        "and retries with exponential backoff.", body))
+
+    story.append(Paragraph("8. Simulator, Walk-Forward &amp; Backtest Lab", h))
+    story.append(Paragraph(
+        "Before funding, open the Command Center <b>Simulator &amp; Lab</b> tab. "
+        "Choose Bull, Bear, Sideways Chop, or Crash &amp; Self-Heal, set volatility to 1×, 2×, or 3×, "
+        "and pick $20 Vanguard, $90 Armada, or custom capital. "
+        "<b>Run Backtest</b>, <b>Run Walk-Forward</b>, and <b>Step / Play Live Simulator</b> show trades "
+        "(sell to close and buy to close), realized P/L, fees, max drawdown, nested layers, and a transparent +100% ETA. "
+        "CLI: <font face='Courier'>python fleet_runner.py --backtest --regime sideways --days 90</font>.", body))
+    story.append(Paragraph(
+        "<b>Strategy Control Center:</b> run Trinity Default or edit gross take-profit % (default 1.25), "
+        "drawdown span % (default 15), geometric multipliers (default 0.5, 1, 2, 4, 8), max nested layers (default 9), "
+        "fee/slippage bps (default 25), optional STRCx reserve %, and fleet capital. "
+        "Reset to Trinity Default, compare custom vs default on the same dates, and Save to Local Fleet Config. "
+        "Saving keeps dry-run ON. Every lab number is Simulated / Example Data — Not financial advice. "
+        "Simulated rows use tx_signature null.", body))
+    story.append(Paragraph(
+        "<b>Optimize on Recent Days:</b> scans the selected recent window for ATR and range, then proposes "
+        "add-level spacing (drawdown span %) and gross take-profit % suited to that slice. "
+        "The candidate is previewed side by side against Trinity Default. Apply loads the values; Save writes them. "
+        "CLI: <font face='Courier'>python fleet_runner.py --optimize-recent --regime sideways --days 90</font>.", body))
+    story.append(Paragraph(
+        "<b>Anti-add-loop floors (always on):</b> consecutive add levels stay at least <b>1.5%</b> apart, "
+        "total drawdown span stays at least <b>8%</b>, and gross take-profit stays at least "
+        "<b>max(0.75%, 3× fee/slippage)</b> so a closed cycle remains net positive. "
+        "A 1-day cooldown and 1.5% price-separation guard stop stacked adds. "
+        "The Command Center shows these floors. Manual or optimized inputs that violate them are rejected or clamped.", body))
+
     story.append(Paragraph("Safety checklist", h))
     items = [
         "Dry-run is the default. --live refuses unless --unlock-live and you type LIVE.",
         "Never paste a private key into chat, a website, or a log.",
+        "Back up wallet keys offline before Deploy Fleet.",
+        "Top up SOL if a ship drops below 0.005 SOL.",
         "Confirm mint decimals on-chain before enabling a new symbol.",
         "Keep 50/50 USDC + spot on every two-sided ship.",
         "Prefer spawning Fleet #2 over crowding extra capital into one fleet.",

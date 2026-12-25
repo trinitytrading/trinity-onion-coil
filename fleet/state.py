@@ -91,6 +91,8 @@ def default_fleet_state(price: float = 0.25) -> dict:
             "deposited_usd": 0.0,
         },
         "balances": {},
+        "keys_backed_up": False,
+        "rpc_url": "",
     }
 
 

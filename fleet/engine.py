@@ -11,6 +11,7 @@ from fleet.ladder import (
     unit_from_budget,
 )
 from fleet.nested import NestedError, mark_parked, spawn_nested
+from fleet.rpc import GAS_FLOOR_SOL, gas_guard
 from fleet.sizing import cost_slippage_guard, sell_raw_amount
 from fleet.state import load_fleet, record_tape, save_fleet
 
@@ -40,6 +41,14 @@ def simulate_ship_cycle(base, ship_name: str, price: float, mode: str = "dry-run
 
     long_c = book["long"]["coils"][-1]
     short_c = book["short_v2"]["coils"][-1]
+    guard_gas = gas_guard({ship_name: (fleet.get("balances") or {}).get(ship_name) or {}})
+    if guard_gas["pause_new_layers"]:
+        save_fleet(base, fleet)
+        return {
+            "mode": "dry-run", "ship": ship_name, "price": price, "actions": [],
+            "paused_new_layers": True, "gas_guard": guard_gas, "sent": False,
+            "note": guard_gas["banner"],
+        }
 
     if long_c["status"] in ("flat",) or (long_c["status"] == "open" and not long_c.get("layers")):
         usd = sizes_l[0]

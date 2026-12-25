@@ -25,9 +25,57 @@
       </nav>
     </header>
 
+    <nav class="page-tabs" id="page-tabs" aria-label="Command Center sections">
+      <button type="button" class="tab" id="tab-onboard" data-panel="onboard" aria-selected="true">Onboarding</button>
+      <button type="button" class="tab" id="tab-coils" data-panel="coils" aria-selected="false">Active Coils</button>
+      <button type="button" class="tab" id="tab-tape" data-panel="tape" aria-selected="false">Trade Tape</button>
+      <button type="button" class="tab" id="tab-sim" data-panel="sim" aria-selected="false">Simulator &amp; Lab</button>
+    </nav>
+
+    <div id="panel-onboard" class="panel">
+
     <section class="banner hidden" id="armada-banner" role="status" aria-live="polite">
       <p id="armada-banner-text">Vanguard cleared +1% realized profit. You can launch the 30-Ship Armada (~$90) whenever you are ready.</p>
       <button type="button" class="btn go" id="btn-choose-armada" aria-label="Choose 30-Ship Armada path">Launch 30-Ship Armada (~$90)</button>
+    </section>
+
+    <section class="banner hidden" id="gas-banner" role="status" aria-live="polite">
+      <p id="gas-banner-text">SOL gas guard: a ship is below 0.005 SOL. New coil layers are paused.</p>
+    </section>
+
+    <section class="card" id="wallet-card" aria-labelledby="wallet-heading">
+      <h2 id="wallet-heading">Your Keys, Your Control</h2>
+      <p>Generate fresh Solana wallets on this computer, or paste existing public addresses. Private keys stay in local <span class="mono">keys/</span> and never leave 127.0.0.1.</p>
+      <div class="btn-row">
+        <button type="button" class="btn go" id="btn-generate-wallets" aria-label="Generate Fresh Wallets">Generate Fresh Wallets</button>
+        <button type="button" class="btn" id="btn-import-addresses" aria-label="Use Existing Public Addresses">Use Existing Public Addresses</button>
+        <button type="button" class="btn" id="btn-download-backup" aria-label="Download Local Backup Bundle">Download Local Backup Bundle</button>
+      </div>
+      <p class="muted" id="backup-warning">Offline storage only. Anyone with these keys controls the wallets. Store the backup somewhere safe before you fund.</p>
+      <table id="wallet-table" aria-label="Masked wallet keys">
+        <thead>
+          <tr>
+            <th scope="col">Ship</th>
+            <th scope="col">Public address</th>
+            <th scope="col">Private key</th>
+            <th scope="col">Backup</th>
+          </tr>
+        </thead>
+        <tbody id="wallet-body">
+          <tr><td colspan="4">Generate wallets or import public addresses to begin.</td></tr>
+        </tbody>
+      </table>
+      <label class="path-opt"><input type="checkbox" id="backup-confirm"> I have backed up my wallet keys offline</label>
+    </section>
+
+    <section class="card" id="settings-card" aria-labelledby="settings-heading">
+      <h2 id="settings-heading">Settings</h2>
+      <label for="rpc-url">Custom RPC URL (Helius / QuickNode or another HTTPS endpoint)</label>
+      <input id="rpc-url" name="rpc-url" type="url" autocomplete="off" spellcheck="false" placeholder="https://api.mainnet-beta.solana.com">
+      <div class="btn-row">
+        <button type="button" class="btn" id="btn-save-rpc" aria-label="Save custom RPC URL">Save RPC</button>
+      </div>
+      <p class="muted" id="rpc-help">If the custom RPC is rate-limited, the Command Center falls back to the public Solana RPC and retries with exponential backoff.</p>
     </section>
 
     <section class="card" id="onboard-card" aria-labelledby="onboard-heading">
@@ -81,6 +129,9 @@
       </article>
     </section>
 
+    </div>
+
+    <div id="panel-coils" class="panel hidden">
     <section class="card" aria-labelledby="coils-heading">
       <h2 id="coils-heading">Active Onion Coils</h2>
       <div class="tabs" id="coil-tabs" role="tablist" aria-label="Ships and nested coils"></div>
@@ -95,6 +146,9 @@
       </div>
     </section>
 
+    </div>
+
+    <div id="panel-tape" class="panel hidden">
     <section class="card" aria-labelledby="tape-heading">
       <h2 id="tape-heading">Closed Fleet Trade Tape</h2>
       <table id="trade-tape" aria-label="Closed fleet trades">
@@ -113,6 +167,137 @@
         </tbody>
       </table>
     </section>
+    </div>
+
+    <div id="panel-sim" class="panel hidden">
+    <section class="card" id="sim-card" aria-labelledby="sim-heading">
+      <h2 id="sim-heading">Simulator &amp; Lab</h2>
+      <p class="muted" id="sim-label">Simulated / Example Data — Not financial advice.</p>
+      <div class="path-row" role="group" aria-label="Market regime">
+        <label class="path-opt"><input type="radio" name="sim-regime" value="bull"> Bull</label>
+        <label class="path-opt"><input type="radio" name="sim-regime" value="bear"> Bear</label>
+        <label class="path-opt"><input type="radio" name="sim-regime" value="sideways" checked> Sideways Chop</label>
+        <label class="path-opt"><input type="radio" name="sim-regime" value="crash_heal"> Crash &amp; Self-Heal</label>
+      </div>
+      <div class="path-row" role="group" aria-label="Volatility">
+        <label class="path-opt"><input type="radio" name="sim-vol" value="1" checked> 1×</label>
+        <label class="path-opt"><input type="radio" name="sim-vol" value="2"> 2×</label>
+        <label class="path-opt"><input type="radio" name="sim-vol" value="3"> 3×</label>
+      </div>
+      <div class="path-row" role="group" aria-label="Capital path">
+        <label class="path-opt"><input type="radio" name="sim-path" value="vanguard" checked> $20 Vanguard</label>
+        <label class="path-opt"><input type="radio" name="sim-path" value="armada"> $90 Armada</label>
+        <label class="path-opt">Custom $ <input id="sim-custom" type="number" min="1" step="1" value="" aria-label="Custom capital in USD"></label>
+        <label class="path-opt">Recent window
+          <select id="sim-days" aria-label="Recent window in days">
+            <option value="30">30 days</option>
+            <option value="90" selected>90 days</option>
+            <option value="180">180 days</option>
+          </select>
+        </label>
+      </div>
+      <section class="card" id="strategy-card" aria-labelledby="strategy-heading">
+        <h2 id="strategy-heading">Strategy Control Center</h2>
+        <p class="muted">Trinity Default or custom script variables, tested on the same backtest dates and walk-forward windows.</p>
+        <div class="path-row">
+          <label class="path-opt"><input type="radio" name="strat-mode" id="strat-default" value="trinity_default" checked> Trinity Default</label>
+          <label class="path-opt"><input type="radio" name="strat-mode" id="strat-custom" value="custom"> Custom Variables</label>
+        </div>
+        <div class="strat-grid">
+          <label>Gross Take-Profit % <input id="strat-take" type="number" min="0.75" max="20" step="0.05" value="1.25"></label>
+          <label>Drawdown Span % <input id="strat-span" type="number" min="8" max="50" step="0.5" value="15"></label>
+          <label>Geometric Multipliers <input id="strat-mult" type="text" value="0.5, 1, 2, 4, 8"></label>
+          <label>Max Nested Layers <input id="strat-nested" type="number" min="2" max="9" step="1" value="9"></label>
+          <label>Fee / Slippage (bps) <input id="strat-fee" type="number" min="0" max="200" step="1" value="25"></label>
+          <label>Tier-2 STRCx Reserve % <input id="strat-strcx" type="number" min="0" max="50" step="0.5" value="0"></label>
+          <label>Fleet Capital ($) <input id="strat-capital" type="number" min="1" step="1" value="" placeholder="path default"></label>
+        </div>
+        <p class="floors" id="safety-floors">Active safety floors: add step ≥ 1.5%, span ≥ 8%, take ≥ max(0.75%, 3× fee), cooldown 1 day, price separation ≥ 1.5%.</p>
+        <div class="btn-row">
+          <button type="button" class="btn" id="btn-reset-default" aria-label="Reset to Trinity Default">Reset to Trinity Default</button>
+          <button type="button" class="btn go" id="btn-compare" aria-label="Side-by-Side Comparison">Side-by-Side Comparison</button>
+          <button type="button" class="btn go" id="btn-optimize" aria-label="Optimize on Recent Days">Optimize on Recent Days</button>
+          <button type="button" class="btn" id="btn-apply-optimized" aria-label="Apply Optimized Candidate">Apply Optimized Candidate</button>
+          <button type="button" class="btn" id="btn-save-strategy" aria-label="Save to Local Fleet Config">Save to Local Fleet Config</button>
+        </div>
+        <p class="muted" id="strategy-note">Saving writes validated parameters to local config.json and keeps dry-run ON.</p>
+        <p class="muted hidden" id="optimize-note"></p>
+        <table id="optimize-table" class="hidden" aria-label="Optimized candidate versus Trinity Default">
+          <thead>
+            <tr>
+              <th scope="col">Setting</th>
+              <th scope="col">Take %</th>
+              <th scope="col">Span %</th>
+              <th scope="col">Step %</th>
+              <th scope="col">Trades</th>
+              <th scope="col">Net P/L</th>
+              <th scope="col">Fees</th>
+              <th scope="col">Max DD</th>
+            </tr>
+          </thead>
+          <tbody id="optimize-body"></tbody>
+        </table>
+        <table id="compare-table" class="hidden" aria-label="Custom versus Trinity Default">
+          <thead>
+            <tr>
+              <th scope="col">Setting</th>
+              <th scope="col">Trades</th>
+              <th scope="col">Net P/L</th>
+              <th scope="col">Fees</th>
+              <th scope="col">Max DD</th>
+              <th scope="col">Nested</th>
+              <th scope="col">+100% ETA</th>
+            </tr>
+          </thead>
+          <tbody id="compare-body"></tbody>
+        </table>
+      </section>
+      <div class="btn-row">
+        <button type="button" class="btn go" id="btn-backtest" aria-label="Run Backtest">Run Backtest</button>
+        <button type="button" class="btn go" id="btn-walkforward" aria-label="Run Walk-Forward">Run Walk-Forward</button>
+        <button type="button" class="btn" id="btn-sim-step" aria-label="Step Live Simulator">Step</button>
+        <button type="button" class="btn" id="btn-sim-play" aria-label="Play Live Simulator">Play Live Simulator</button>
+      </div>
+      <p id="sim-summary">Run a backtest to see simulated trades, P/L, fees, drawdown, and nested layers.</p>
+      <p>Nested inner coils spawned: <strong id="sim-nested">0</strong></p>
+      <div class="chart-wrap">
+        <svg id="equity-chart" viewBox="0 0 640 180" role="img" aria-label="Simulated equity curve"></svg>
+        <svg id="price-chart" viewBox="0 0 640 180" role="img" aria-label="Simulated price versus coil levels"></svg>
+      </div>
+      <div class="card" id="projection-box">
+        <h2>Compounding projection</h2>
+        <p id="projection-text">+100% (2×) and 4× ETAs appear after a run. Simulated / Example Data — Not financial advice.</p>
+      </div>
+      <table id="sim-tape" aria-label="Simulated fill tape">
+        <thead>
+          <tr>
+            <th scope="col">Day</th>
+            <th scope="col">Side</th>
+            <th scope="col">What</th>
+            <th scope="col">USD</th>
+            <th scope="col">Tx</th>
+          </tr>
+        </thead>
+        <tbody id="sim-tape-body">
+          <tr><td colspan="5">No simulated fills yet.</td></tr>
+        </tbody>
+      </table>
+      <table id="wf-table" class="hidden" aria-label="Walk-forward windows">
+        <thead>
+          <tr>
+            <th scope="col">Regime</th>
+            <th scope="col">Days</th>
+            <th scope="col">Closes</th>
+            <th scope="col">Realized P/L</th>
+            <th scope="col">Fees</th>
+            <th scope="col">Max DD</th>
+            <th scope="col">Nested</th>
+          </tr>
+        </thead>
+        <tbody id="wf-body"></tbody>
+      </table>
+    </section>
+    </div>
 
     <p class="foot">Not financial advice. Dry-run never sends a transaction. Keys stay on this computer.</p>
   </div>

@@ -37,8 +37,17 @@ from fleet.allocator import (
 from fleet.engine import park_and_spawn, simulate_ship_cycle
 from fleet.nested import inspect_book, pause_coil
 from fleet.planner import plan_phase1, plan_strcx
+from fleet.rpc import GAS_FLOOR_SOL, gas_guard, mask_rpc_url
+from fleet.simulator import (
+    StrategyError, compare_strategies, live_step, optimize_recent_days,
+    run_backtest, save_strategy_config, walk_forward,
+)
 from fleet.state import default_fleet_state, load_fleet, load_json, save_fleet
 from fleet.strcx import accounting
+from fleet.wallets import (
+    WalletError, backup_bundle, generate_fleet_wallets, import_public_addresses,
+    public_wallet_rows, secret_base58,
+)
 
 HOST, PORT, TOKEN, DEMO = "127.0.0.1", 8787, secrets.token_urlsafe(24), False
 DATA = BASE
@@ -123,23 +132,19 @@ def onboarding_view(fleet: dict) -> dict:
     alloc["funded"] = live + 1e-12 >= spec["baseline_usd"]
     alloc["shortfall_usd"] = round(max(spec["baseline_usd"] - live, 0.0), 6)
     addresses = []
+    cfg_rows = {r["name"]: r for r in config_addresses(path)}
     if DEMO:
-        if spec["id"] == "armada":
-            for i in range(1, 31):
-                name = f"A{i:02d}"
-                addresses.append({
-                    "name": name,
-                    "address": f"DemoArmadaShip{i:02d}111111111111111111111111",
-                    "target_usd": spec["baseline_usd"] / 30,
-                })
-        else:
-            for name in ("S1", "S2", "S3"):
-                addresses.append({
-                    "name": name,
-                    "address": (fleet.get("ships") or {}).get(name, {}).get("address")
-                    or (bals.get(name) or {}).get("address") or "",
-                    "target_usd": spec["baseline_usd"] / 3,
-                })
+        names = [f"A{i:02d}" for i in range(1, 31)] if spec["id"] == "armada" else ["S1", "S2", "S3"]
+        for name in names:
+            addr = (cfg_rows.get(name) or {}).get("address") or (fleet.get("ships") or {}).get(name, {}).get("address") or ""
+            if not addr:
+                addr = (f"DemoArmadaShip{name[1:]}111111111111111111111111" if spec["id"] == "armada"
+                        else f"DemoVanguardShip{name[-1]}1111111111111111111111111")
+            addresses.append({
+                "name": name,
+                "address": addr,
+                "target_usd": spec["baseline_usd"] / spec["ships"],
+            })
     else:
         addresses = config_addresses(path)
         for row in addresses:
@@ -236,6 +241,15 @@ def build_state():
         "cloud_agent_mode": True,
         "onboarding": onboarding_view(fleet),
         "deployed": bool(fleet.get("deployed")),
+        "wallets": public_wallet_rows(DATA, (fleet.get("onboarding") or {}).get("path") or fleet.get("path") or "vanguard"),
+        "keys_backed_up": bool(fleet.get("keys_backed_up")),
+        "gas_guard": gas_guard(fleet.get("balances") or {}),
+        "rpc": {
+            "custom_set": bool((fleet.get("rpc_url") or "").strip()),
+            "display": mask_rpc_url(fleet.get("rpc_url") or ""),
+            "fallback": "https://api.mainnet-beta.solana.com",
+        },
+        "gas_floor_sol": GAS_FLOOR_SOL,
     }
 
 
@@ -309,10 +323,41 @@ def do_action(body):
             return 200, {"ok": True, "demo": True, "onboarding": view,
                          "note": ("Dry-run funding recorded at the target. Click Deploy Fleet."
                                   if action == "simulate-fund" else view["funding"]["prompt"])}
+        if action == "generate-wallets":
+            path = body.get("path") or fleet.get("path") or "vanguard"
+            try:
+                out = generate_fleet_wallets(DATA, path)
+            except WalletError as e:
+                return 400, {"error": str(e)}
+            fleet["keys_backed_up"] = False
+            for row in out["ships"]:
+                fleet.setdefault("ships", {}).setdefault(row["ship"], {})["address"] = row["address"]
+            return 200, {"ok": True, "ships": out["ships"], "note": out["note"]}
+        if action == "import-addresses":
+            path = body.get("path") or fleet.get("path") or "vanguard"
+            try:
+                out = import_public_addresses(DATA, path, body.get("addresses") or {})
+            except WalletError as e:
+                return 400, {"error": str(e)}
+            return 200, {"ok": True, "ships": out["ships"], "note": out["note"]}
+        if action == "confirm-backup":
+            if not body.get("confirmed"):
+                return 400, {"error": "check I have backed up my wallet keys offline"}
+            fleet["keys_backed_up"] = True
+            return 200, {"ok": True, "keys_backed_up": True, "note": "Backup confirmed. Deploy Fleet can unlock after funding."}
+        if action == "save-rpc":
+            url = (body.get("rpc_url") or "").strip()
+            fleet["rpc_url"] = url
+            return 200, {"ok": True, "rpc": mask_rpc_url(url), "note": "RPC saved locally. Public Solana RPC remains the fallback."}
         if action == "deploy":
             path = body.get("path") or fleet.get("path") or "vanguard"
             spec = path_spec(path)
             deposited = float((fleet.get("onboarding") or {}).get("deposited_usd") or 0.0)
+            if not fleet.get("keys_backed_up"):
+                return 400, {"error": "Deploy Fleet locked: confirm you have backed up wallet keys offline"}
+            guard = gas_guard(fleet.get("balances") or {})
+            if guard["pause_new_layers"]:
+                return 400, {"error": guard["banner"]}
             if deposited + 1e-12 < spec["baseline_usd"]:
                 return 400, {"error": f"not funded: ${deposited:.2f} < ${spec['baseline_usd']:.0f} target"}
             alloc = allocate_capital(path, deposited)
@@ -330,6 +375,45 @@ def do_action(body):
             path = body.get("path") or fleet.get("path") or "vanguard"
             rec = horizontal_recommendation(path_spec(path)["baseline_usd"], path, int(fleet.get("fleet_id") or 1))
             return 200, {"ok": True, "demo": True, "horizontal": rec, "note": rec["note"]}
+        if action == "backtest":
+            try:
+                return 200, run_backtest(body.get("regime") or "sideways", int(body.get("days") or 90), float(body.get("vol") or 1), body.get("path") or "vanguard", body.get("custom_usd"), strategy=body.get("strategy"))
+            except StrategyError as e:
+                return 400, {"error": str(e)}
+        if action == "walk-forward":
+            try:
+                return 200, walk_forward(body.get("path") or "vanguard", body.get("custom_usd"), float(body.get("vol") or 1), strategy=body.get("strategy"))
+            except StrategyError as e:
+                return 400, {"error": str(e)}
+        if action == "sim-step":
+            try:
+                return 200, live_step(body.get("state"), body.get("regime") or "sideways", float(body.get("vol") or 1), body.get("path") or "vanguard", body.get("custom_usd"), strategy=body.get("strategy"))
+            except StrategyError as e:
+                return 400, {"error": str(e)}
+        if action == "compare":
+            try:
+                return 200, compare_strategies(body.get("regime") or "sideways", int(body.get("days") or 90), float(body.get("vol") or 1), body.get("path") or "vanguard", body.get("custom_usd"), body.get("strategy"))
+            except StrategyError as e:
+                return 400, {"error": str(e)}
+        if action == "optimize-recent":
+            try:
+                return 200, optimize_recent_days(
+                    body.get("regime") or "sideways",
+                    int(body.get("days") or 90),
+                    float(body.get("vol") or 1),
+                    body.get("path") or "vanguard",
+                    body.get("custom_usd"),
+                    body.get("strategy"),
+                )
+            except StrategyError as e:
+                return 400, {"error": str(e)}
+        if action == "save-strategy":
+            if body.get("confirm") != "SAVE":
+                return 400, {"error": "save needs confirm=SAVE"}
+            try:
+                return 200, save_strategy_config(DATA, body.get("strategy") or {})
+            except StrategyError as e:
+                return 400, {"error": str(e)}
         return 400, {"error": "unknown action"}
     if action == "dry-run":
         fleet = load_fleet(DATA)
@@ -386,10 +470,16 @@ def do_action(body):
         path = body.get("path") or fleet.get("path") or "vanguard"
         spec = path_spec(path)
         deposited = float((fleet.get("onboarding") or {}).get("deposited_usd") or 0.0)
+        if not fleet.get("keys_backed_up"):
+            return 400, {"error": "Deploy Fleet locked: confirm you have backed up wallet keys offline"}
+        guard = gas_guard(fleet.get("balances") or {})
+        if guard["pause_new_layers"]:
+            return 400, {"error": guard["banner"]}
         if deposited + 1e-12 < spec["baseline_usd"]:
             return 400, {"error": f"not funded: ${deposited:.2f} < ${spec['baseline_usd']:.0f} target"}
         alloc = allocate_capital(path, deposited, fleet_id=int(fleet.get("fleet_id") or 1))
         apply_allocation_to_fleet(fleet, alloc)
+        fleet["keys_backed_up"] = True
         save_fleet(DATA, fleet)
         activated = [simulate_ship_cycle(DATA, name, float(body.get("price") or 0.25)) for name in list(fleet["ships"])]
         return 200, {"ok": True, "mode": "dry-run", "deployed": True, "ships": len(activated),
@@ -399,6 +489,106 @@ def do_action(body):
         path = body.get("path") or fleet.get("path") or "vanguard"
         rec = horizontal_recommendation(path_spec(path)["baseline_usd"], path, int(fleet.get("fleet_id") or 1))
         return 200, {"ok": True, "horizontal": rec, "note": rec["note"]}
+    if action == "generate-wallets":
+        fleet = load_fleet(DATA)
+        path = body.get("path") or fleet.get("path") or "vanguard"
+        try:
+            out = generate_fleet_wallets(DATA, path)
+        except WalletError as e:
+            return 400, {"error": str(e)}
+        fleet["keys_backed_up"] = False
+        for row in out["ships"]:
+            if row["ship"] in (fleet.get("ships") or {}):
+                fleet["ships"][row["ship"]]["address"] = row["address"]
+        save_fleet(DATA, fleet)
+        return 200, {"ok": True, "ships": out["ships"], "note": out["note"]}
+    if action == "import-addresses":
+        fleet = load_fleet(DATA)
+        path = body.get("path") or fleet.get("path") or "vanguard"
+        try:
+            out = import_public_addresses(DATA, path, body.get("addresses") or {})
+        except WalletError as e:
+            return 400, {"error": str(e)}
+        save_fleet(DATA, fleet)
+        return 200, {"ok": True, "ships": out["ships"], "note": out["note"]}
+    if action == "confirm-backup":
+        if not body.get("confirmed"):
+            return 400, {"error": "check I have backed up my wallet keys offline"}
+        fleet = load_fleet(DATA)
+        fleet["keys_backed_up"] = True
+        save_fleet(DATA, fleet)
+        return 200, {"ok": True, "keys_backed_up": True, "note": "Backup confirmed. Deploy Fleet can unlock after funding."}
+    if action == "backtest":
+        try:
+            return 200, run_backtest(
+                body.get("regime") or "sideways",
+                int(body.get("days") or 90),
+                float(body.get("vol") or 1),
+                body.get("path") or "vanguard",
+                body.get("custom_usd"),
+                strategy=body.get("strategy"),
+            )
+        except StrategyError as e:
+            return 400, {"error": str(e)}
+    if action == "walk-forward":
+        try:
+            return 200, walk_forward(body.get("path") or "vanguard", body.get("custom_usd"), float(body.get("vol") or 1), strategy=body.get("strategy"))
+        except StrategyError as e:
+            return 400, {"error": str(e)}
+    if action == "sim-step":
+        try:
+            return 200, live_step(
+                body.get("state"),
+                body.get("regime") or "sideways",
+                float(body.get("vol") or 1),
+                body.get("path") or "vanguard",
+                body.get("custom_usd"),
+                strategy=body.get("strategy"),
+            )
+        except StrategyError as e:
+            return 400, {"error": str(e)}
+    if action == "compare":
+        try:
+            return 200, compare_strategies(
+                body.get("regime") or "sideways",
+                int(body.get("days") or 90),
+                float(body.get("vol") or 1),
+                body.get("path") or "vanguard",
+                body.get("custom_usd"),
+                body.get("strategy"),
+            )
+        except StrategyError as e:
+            return 400, {"error": str(e)}
+    if action == "optimize-recent":
+        try:
+            return 200, optimize_recent_days(
+                body.get("regime") or "sideways",
+                int(body.get("days") or 90),
+                float(body.get("vol") or 1),
+                body.get("path") or "vanguard",
+                body.get("custom_usd"),
+                body.get("strategy"),
+            )
+        except StrategyError as e:
+            return 400, {"error": str(e)}
+    if action == "save-strategy":
+        if body.get("confirm") != "SAVE":
+            return 400, {"error": "save needs confirm=SAVE"}
+        try:
+            return 200, save_strategy_config(DATA, body.get("strategy") or {})
+        except Exception as e:
+            return 400, {"error": str(e)}
+    if action == "save-rpc":
+        fleet = load_fleet(DATA)
+        url = (body.get("rpc_url") or "").strip()
+        fleet["rpc_url"] = url
+        save_fleet(DATA, fleet)
+        cfg_path = DATA / "config.fleet.json"
+        if cfg_path.exists():
+            cfg = load_json(cfg_path, {}) or {}
+            cfg["rpc_url"] = url
+            cfg_path.write_text(json.dumps(cfg, indent=2) + "\n", encoding="utf-8")
+        return 200, {"ok": True, "rpc": mask_rpc_url(url), "note": "RPC saved locally. Public Solana RPC remains the fallback."}
     return 400, {"error": "unknown action"}
 
 
@@ -479,6 +669,26 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, build_state())
             except Exception as e:
                 return self._send(500, {"error": f"{type(e).__name__}: {e}"[:300]})
+        if path == "/api/wallet-backup":
+            try:
+                fleet = demo_fleet() if DEMO else load_fleet(DATA)
+                bundle = backup_bundle(DATA, (fleet.get("onboarding") or {}).get("path") or "vanguard")
+                raw = json.dumps(bundle, indent=2).encode("utf-8")
+                self.send_response(200)
+                for k, v in (
+                    ("Content-Type", "application/json; charset=utf-8"),
+                    ("Content-Length", str(len(raw))),
+                    ("Content-Disposition", "attachment; filename=trinity-fleet-wallet-backup.json"),
+                    ("Cache-Control", "no-store"),
+                    ("X-Content-Type-Options", "nosniff"),
+                    ("Content-Security-Policy", CSP),
+                ):
+                    self.send_header(k, v)
+                self.end_headers()
+                self.wfile.write(raw)
+                return
+            except WalletError as e:
+                return self._send(400, {"error": str(e)})
         if path == "/favicon.ico":
             ico = BASE / "assets" / "trinity-sailboat-logo.ico"
             if ico.exists():
@@ -490,14 +700,26 @@ class Handler(BaseHTTPRequestHandler):
         path = self._guard(api=True)
         if path is None:
             return
-        if path != "/api/action":
+        if path not in ("/api/action", "/api/wallet-reveal"):
             return self._send(404, {"error": "not found"})
         if (self.headers.get("Content-Type") or "").split(";")[0] != "application/json":
             return self._send(415, {"error": "json only"})
         try:
-            body = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 8192)) or b"{}")
+            body = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 65536)) or b"{}")
         except ValueError:
             return self._send(400, {"error": "bad json"})
+        if path == "/api/wallet-reveal":
+            ship = (body.get("ship") or "").strip()
+            try:
+                secret = secret_base58(DATA, ship)
+            except WalletError as e:
+                return self._send(400, {"error": str(e)})
+            return self._send(200, {
+                "ship": ship,
+                "secret_base58": secret,
+                "hide_after_s": 30,
+                "note": "Local only. Auto-hide after 30 seconds. Never paste this into chat.",
+            })
         if body.get("action") == "live":
             return self._send(403, {"error": "LIVE refused from the Command Center. Dry-run stays ON."})
         try:

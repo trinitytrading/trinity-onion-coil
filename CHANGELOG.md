@@ -1,5 +1,18 @@
 # Changelog
 
+## v2.3.0 (2026-12-25)
+
+- Simulator & Lab: regimes, volatility, backtest, walk-forward, live step/play, equity and price charts, nested-coil counter, +100% projection.
+- Strategy Control Center: Trinity Default vs custom take/span/multipliers/nested/fees/STRCx/capital, side-by-side compare, save to local config with dry-run ON.
+- Optimize on Recent Days: ATR scan proposes span and take-profit, previews vs Trinity Default, and enforces anti-add-loop floors (step ≥ 1.5%, span ≥ 8%, take ≥ max(0.75%, 3× fee), 1-day cooldown).
+- **Simulated / Example Data — Not financial advice.**
+
+## v2.2.0 (2026-12-25)
+
+- Local wallet generator and key-ownership panel: generate 3 or 30 wallets, import public addresses, masked reveal/copy of Phantom Base58 keys, local backup download, backup checkbox before Deploy Fleet.
+- SOL gas guard at 0.005 SOL and custom RPC with public fallback + exponential backoff.
+- **Not financial advice.**
+
 ## v2.1.0 (2026-12-25)
 
 - Fund → Deploy → Auto-Allocate onboarding in the Command Center, CLI (`--onboard`, `--deploy`), and Captain's Manual.
