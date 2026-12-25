@@ -1,0 +1,52 @@
+{
+  "live": false,
+  "dry_run": true,
+  "timezone": "UTC",
+  "rpc_url": "https://api.mainnet-beta.solana.com",
+  "phase": 1,
+  "take_gross_pct": 1.25,
+  "take_net_pct": 1.0,
+  "ladder": {
+    "multipliers": [0.5, 1, 2, 4, 8],
+    "span_pct": 15
+  },
+  "fees": {
+    "slippage_bps": 10,
+    "max_slippage_bps": 50,
+    "max_cost_bps": 60,
+    "min_sol_per_wallet": 0.02
+  },
+  "funding": {
+    "split": "50/50",
+    "long_usdc": 3.0,
+    "short_spot_usd": 3.0,
+    "sol_gas": 0.02,
+    "note": "USDC alone cannot sell to open. Each ship needs spot inventory for short_v2."
+  },
+  "ships": [
+    {"name": "S1", "symbol": "JUP", "mint": "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN", "decimals": 6, "address": "", "key_file": "keys/S1.json", "enabled": true, "long": true, "short_v2": true},
+    {"name": "S2", "symbol": "JUP", "mint": "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN", "decimals": 6, "address": "", "key_file": "keys/S2.json", "enabled": true, "long": true, "short_v2": true},
+    {"name": "S3", "symbol": "JUP", "mint": "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN", "decimals": 6, "address": "", "key_file": "keys/S3.json", "enabled": true, "long": true, "short_v2": true}
+  ],
+  "armada": {
+    "enabled": false,
+    "ship_count": 30,
+    "mint_verification_required": true,
+    "symbols": [
+      {"symbol": "JUP", "mint": "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN", "decimals": 6}
+    ]
+  },
+  "reserves": {
+    "usdc_liquid": {"mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", "decimals": 6},
+    "strcx": {
+      "enabled": true,
+      "unlevered": true,
+      "symbol": "STRCx",
+      "mint": "Xs78JED6PFZxWc2wCEPspZW9kL3Se5J7L5TChKgsidH",
+      "decimals": 8,
+      "address": "",
+      "target_usd": 0.0
+    }
+  },
+  "nested": {"max_inner": 9, "spawn_when": "parked"}
+}

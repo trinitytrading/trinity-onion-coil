@@ -31,6 +31,10 @@ LEDGER = "ledger.jsonl"
 
 USDC = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
 WSOL = "So11111111111111111111111111111111111111112"
+JUP_MINT = "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN"
+STRCX_MINT = "Xs78JED6PFZxWc2wCEPspZW9kL3Se5J7L5TChKgsidH"
+# Verified per-mint SPL decimals. Never default an arbitrary token to 9.
+KNOWN_MINT_DECIMALS = {USDC: 6, WSOL: 9, JUP_MINT: 6, STRCX_MINT: 8}
 TOKEN_PROGRAM = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
 TOKEN_2022 = "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
 ATA_PROGRAM = "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"
@@ -40,7 +44,7 @@ WORST_TX_LAMPORTS = 10000          # 5k base + 5k priority cap, used for fee-inc
 
 # Filled in by configure(); defaults here so --math-test works with no config file.
 C = {"sizes": [0.12, 0.18, 0.27, 0.40, 0.61, 0.91, 1.37, 2.05], "gap_mult": 1.25, "starter_trigger": 0.01,
-     "slippage_bps": 10, "max_priority": 5000, "min_sol": 0.01, "mint": "", "sym": "TOKEN", "dec": 6,
+     "slippage_bps": 10, "max_priority": 5000, "min_sol": 0.01, "mint": "", "sym": "TOKEN", "dec": None,
      "rpc": "https://solana-rpc.publicnode.com", "jup": "https://lite-api.jup.ag", "tz": "UTC",
      "longs": [], "short": {"enabled": False}, "reserve": {}, "auto_open": True, "status": {}}
 KEEP_MINTS = {USDC}
@@ -51,11 +55,37 @@ class Halt(Exception):
     pass
 
 
+def resolve_token_decimals(mint, configured=None):
+    """Per-mint SPL decimals. Known mints are enforced; unknown mints need an explicit verified value.
+    Never hardcodes 9. A 6-decimal mint sized as 9 drifts by 1,000×."""
+    try:
+        from fleet.mints import resolve_decimals, MintError
+        try:
+            return int(resolve_decimals(mint, configured, require_verified=False)["decimals"])
+        except MintError as e:
+            raise SystemExit(str(e))
+    except ImportError:
+        pass
+    known = KNOWN_MINT_DECIMALS.get(mint)
+    cfg_dec = None if configured is None or configured == "" else int(configured)
+    if known is not None:
+        if cfg_dec is not None and cfg_dec != known:
+            raise SystemExit(f"config decimals {cfg_dec} for {mint} disagree with verified registry decimals {known}")
+        return known
+    if cfg_dec is None:
+        raise SystemExit(f"token.decimals is required for mint {mint}: query getTokenSupply / the mint account; never assume 9")
+    if cfg_dec < 0 or cfg_dec > 18:
+        raise SystemExit(f"token.decimals {cfg_dec} is outside 0..18")
+    return cfg_dec
+
+
 def configure(cfg):
     global http, KEEP_MINTS
     import httpx
     tok = cfg.get("token", {})
-    C["mint"], C["sym"], C["dec"] = tok.get("mint", ""), tok.get("symbol", "TOKEN"), int(tok.get("decimals", 6))
+    mint = tok.get("mint", "")
+    C["mint"], C["sym"] = mint, tok.get("symbol", "TOKEN")
+    C["dec"] = resolve_token_decimals(mint, tok.get("decimals")) if mint else None
     lad, fee = cfg.get("ladder", {}), cfg.get("fees", {})
     C["sizes"] = lad.get("sizes_usdc", C["sizes"])
     C["gap_mult"] = float(lad.get("gap_mult", 1.25))
@@ -233,6 +263,8 @@ def quote(side, amount_raw):
             q = fetch_json(url)
             if not q.get("outAmount"):
                 errors.append(f"{label}: no outAmount"); continue
+            if C["dec"] is None:
+                raise RuntimeError("token decimals are unset; refusing to size a swap")
             out_amt, u = int(q["outAmount"]), 10 ** C["dec"]
             px = (amount_raw / 1e6) / (out_amt / u) if side == "buy" else (out_amt / 1e6) / (amount_raw / u)
             labels = [s.get("swapInfo", {}).get("label") for s in q.get("routePlan", [])]
@@ -697,6 +729,8 @@ def run(mode_live, self_test=False):
                     longheld = float(views[l]["held"]) if l in views and not views[l]["flat"] else 0.0
                     if b["token"] - longheld + 1e-9 < a["token"]:
                         raise RuntimeError(f"short sell to open needs {a['token']:.6f} {C['sym']} of free inventory; only {b['token'] - longheld:.6f} is not held by the long book")
+            if a["side"] != "buy" and C["dec"] is None:
+                raise RuntimeError("token decimals are unset; refusing to size a sell")
             amount_raw = int(math.floor(a["usd"] * 1e6)) if a["side"] == "buy" else int(math.floor(a["token"] * 10 ** C["dec"]))
             if not mode_live and not self_test and not (BASE / wallet(l)["key_file"]).exists():
                 q = quote(a["side"], amount_raw)
@@ -1149,6 +1183,15 @@ def math_test():
     l3 = long_take_split(0.3)
     assert l3 == {"to_short_kept": 0.1, "to_reserve_pending": 0.1, "to_long_kept": 0.1} and ledger_pending([{"kind": "take_split", "from": "L2", **l3}]) == {"L2": 0.1}
     assert long_take_split(0.3, reserve_on=False)["to_long_kept"] == 0.2 and abs(sum(long_take_split(0.07).values()) - 0.07) < 1e-12
+    assert resolve_token_decimals(JUP_MINT, 6) == 6 and resolve_token_decimals(USDC, 6) == 6
+    assert resolve_token_decimals(WSOL, 9) == 9 and resolve_token_decimals(STRCX_MINT, 8) == 8
+    assert int(math.floor(1.0 * 10 ** 6)) == 1_000_000 and int(math.floor(1.0 * 10 ** 9)) == 1_000_000_000
+    assert int(math.floor(1.0 * 10 ** 9)) / int(math.floor(1.0 * 10 ** 6)) == 1000
+    try:
+        resolve_token_decimals(JUP_MINT, 9)
+        raise AssertionError("JUP must refuse 9 decimals")
+    except SystemExit:
+        pass
     book = {"onions": [{"id": 1, "status": "open", "layers": [{"status": "open", "spent": 0.12, "token": 0.5, "fill_price": 0.24}]}]}
     v = long_view({"name": "L1", "take_pct": 1.0, "base_gap_pct": 3.0}, book, 80.0)
     assert v["layers"] == 1 and abs(v["next_add"] - 0.24 * 0.97) < 1e-9 and v["take"] > v["avg"]

@@ -1,29 +1,26 @@
 # NEUTRAL RESERVE + "STORE PROFITS"
 
 > **Current default (v2, 2026-11-26, owner t478u "it should be a yield mechanism such as holding usdc and getting a yield"): the neutral third is a Kamino Lend main-market USDC supply position held by the trading wallet itself (option C below, cToken path, no obligation).** The address-transfer reserve (option A) is kept as an optional mode. See "BUILT v2" at the end. Sections 1-10 are the original 11-25 design, kept for history; where they disagree with "BUILT v2", "BUILT v2" wins.
-Written Wed 2026-11-25, ET. Owner ask t458u: a neutral yield mechanism so readers can click "Store profits", which splits profit using the HOOD agent's math, giving a full Trinity (long + short + neutral reserve).
+Written Wed 2026-11-25, ET. Public onion ask: a neutral yield mechanism so readers can click "Store profits", which splits profit in thirds, giving a full Trinity (long + short + neutral reserve).
 Status: DESIGN. Prototype math + tests in `neutral-proto/` (not in the public package; articles NOT rebuilt). No keys, no transactions, no agent messages.
 
 ## 1. The split rule (sources)
-**Primary: HOOD agent (id d0490262-a507-4172-824b-750df8724ab7), Tue 2026-11-17, ~12:05-12:10 PM ET, coil rules the owner dictated and HOOD saved as standing rules (also in E:\HOOD_Trading_Notes\COIL_RULEBOOK.md on the laptop, not on the box).**
-Owner's words: "Profits always have the 3rd system 1 third to the other side 1 third to self keep capital growing that leg and 1 third to the neutral side which has its 3 splits into STRC SGOv and cash liquid to feed back to the other systems" ... then: "cash to grow the yield which the yield has its 3 way output of keep 1 third 1 third to long and 1 third to short".
-HOOD's confirmation: "Every profit splits three ways: a third feeds the other side, a third stays with the winning leg, and a third goes to the neutral side." and "Whatever STRC and SGOV pay out gets split three ways: a third stays in neutral and is reinvested, a third funds the long side ..., and a third funds the short side ...".
-Applied in practice (box `/workspace/hood_backtest/trade_journal.md`, 2026-11-18 to 11-20): "Split thirds $0.0073 each: pair_feed[SPXL], self_capital[SPXU], neutral". Neutral under $1 is held pending and not deployed (STRC/SGOV/cash buy at $1 minimum).
+**Primary: the public onion thirds rule.** Every realized profit splits three ways: a third feeds the other side, a third stays with the winning leg, and a third goes to the neutral side.
 => **Rule R1 (profit): realized profit P splits P/3 other side, P/3 self, P/3 neutral.**
 => **Rule R2 (neutral yield): yield earned by the neutral reserve splits 1/3 stays neutral (compounds), 1/3 long, 1/3 short.**
 
-Ambiguity / other candidates (not used, listed so the owner can overrule):
+Other candidates (not used):
 | Candidate | Source | Rule | Why not the pick |
 |---|---|---|---|
-| Options-profit split | HOOD, Tue 11-17 ~12:15 PM ET (`DAILY_RESULTS_INDEX.md`, "Options-profit split") | 1/3 yield (STRC/SGOV), 1/3 growth cash, 1/3 set aside to withdraw | Options-only, includes a withdrawal third; Robinhood-specific |
-| Onion v1 takes | Strategy dogma, owner-approved 2026-11-15 | Mirrored thirds (owner-approved 2026-11-26). Long take (v1.0.2): 1/3 short, 1/3 reserve (F9), 1/3 kept on the long (was 1/3 short, 2/3 reserve). Short take (v1.0.1): 1/3 longs, 1/3 reserve, 1/3 kept (was 2/3 longs, 1/3 kept) | Already in the runner. HOOD thirds is a refinement of it (see section 2) |
-| Neutral skim | FF doctrine, owner 2026-09-14 (`ff-wallets/neutral-yield-skim.json`) | 10% of closed profits to Neutral | Older Sept doctrine, superseded by thirds and by the onion |
-| Neutral venue (not a split) | Dogma "Neutral side (live)", 2026-11-15 12:56 PM ET | F5 Kamino main-market USDC supply only, no borrow | This is the venue the owner already runs, see section 3 |
-The owner said "see hood agent", so R1/R2 are the picks. Not ambiguous on the rule itself; the only judgment call is how it meets v1 (next section).
+| Options-profit split | older options notes | 1/3 yield, 1/3 growth cash, 1/3 set aside to withdraw | Options-only, includes a withdrawal third |
+| Onion v1 takes | public onion, owner-approved 2026-11-15 | Mirrored thirds (owner-approved 2026-11-26). Long take (v1.0.2): 1/3 short, 1/3 reserve, 1/3 kept on the long. Short take (v1.0.1): 1/3 longs, 1/3 reserve, 1/3 kept | Already in the runner. Public thirds match this (see section 2) |
+| Neutral skim | older Sept notes | 10% of closed profits to Neutral | Superseded by thirds and by the onion |
+| Neutral venue (not a split) | public onion notes, 2026-11-15 | Kamino main-market USDC supply only, no borrow | This is the venue the public runner uses, see section 3 |
+R1/R2 are the picks. Not ambiguous on the rule itself; the only judgment call is how it meets v1 (next section).
 
 ## 2. How thirds fit with the onion's v1 takes (key insight)
-- Long take, v1.0.2: 1/3 short, 1/3 reserve, 1/3 kept on the long (v1.0.0/v1.0.1 was 1/3 short, 2/3 reserve). HOOD thirds: 1/3 short (other side), 1/3 long (self), 1/3 neutral. **Now identical: the runner's reserve third is the neutral third.**
-- Short take, v1.0.1: 1/3 longs, 1/3 reserve, 1/3 kept (v1.0.0 was 2/3 longs, 1/3 kept). HOOD thirds: 1/3 longs (other side), 1/3 short kept (self), 1/3 neutral. **Now identical: the runner's reserve third is the neutral third.**
+- Long take, v1.0.2: 1/3 short, 1/3 reserve, 1/3 kept on the long (v1.0.0/v1.0.1 was 1/3 short, 2/3 reserve). Public thirds: 1/3 short (other side), 1/3 long (self), 1/3 neutral. **Now identical: the runner's reserve third is the neutral third.**
+- Short take, v1.0.1: 1/3 longs, 1/3 reserve, 1/3 kept (v1.0.0 was 2/3 longs, 1/3 kept). Public thirds: 1/3 longs (other side), 1/3 short kept (self), 1/3 neutral. **Now identical: the runner's reserve third is the neutral third.**
 So "Trinity thirds" = v1 with the non-short/non-kept part split half to re-investing, half to Neutral. Only the neutral third ever moves on-chain; the other thirds stay in the trading wallet(s) as bookkeeping, exactly like v1's "kept" parts.
 Mode switch: `neutral.enabled=false` leaves v1 untouched. `true` = thirds. The owner's live F1-F9 system is not touched either way.
 
@@ -103,7 +100,7 @@ Part 2 is ~86.7K, so +16-17K = **~103K: probably over the limit** (Part 1 at ~95
 $1.00 thirds sum exactly; zero/loss yields nothing; idempotent second click; minimum accrues; unverified closes skipped; wallet short of USDC carries the shortfall and retries it; gauge flags outside deposits. Still to write at ship time: a mocked `usdc_transfer` integration test, HALT/PAUSE/lock gates, panel endpoint test in demo mode, and the laptop throwaway-folder run (dry-run only; a live transfer needs the owner's OK and an owner-named reserve address).
 
 ## 10. Open decisions for the owner
-1. Rule fit: use HOOD thirds for the public onion's neutral mode (recommended), or keep v1 and add Neutral as a 10% skim?
+1. Rule fit: use public onion thirds for the neutral mode (recommended), or keep v1 and add Neutral as a 10% skim?
 2. Long/short thirds: bookkeeping only (recommended, like v1's "kept") vs actually moving cash between wallets.
 3. ~~Default vehicle A (USDC, no yield) now, yield opt-in later~~ DECIDED 2026-11-25 (t478u): Kamino USDC yield built in as the default; A kept as optional address mode.
 4. Where to publish: Part 3 add-on (recommended) vs trim Part 2.
@@ -113,7 +110,7 @@ $1.00 thirds sum exactly; zero/loss yields nothing; idempotent second click; min
 
 ---
 ## BUILT (2026-11-25) - deviations from this spec
-- Thirds per HOOD: P/3 re-invested (long/short, bookkeeping only), P/3 other side (bookkeeping), P/3 neutral (the ONLY on-chain move: USDC transfer to reader-owned reserve address). Neutral takes the rounding remainder.
+- Thirds per the public onion rule: P/3 re-invested (long/short, bookkeeping only), P/3 other side (bookkeeping), P/3 neutral (the ONLY on-chain move: USDC transfer to reader-owned reserve address). Neutral takes the rounding remainder.
 - Store events are per wallet (`store_profits` rows, one per wallet) with a per-wallet carry; a wallet moves at most the USDC it holds; per-wallet minimum $0.25 (below it a close keeps accruing).
 - Separate panel server (`neutral.py --panel`, 127.0.0.1:8766, own token/Host/Origin/CSP checks) instead of editing Part 2, so Part 1/2 checksums stay byte-identical.
 - `reserve.address` (v1 auto-forward) must be empty in Neutral mode; `--setup --replace-reserve` clears it. Config key `parked_elsewhere_usd` added for yield parked by hand.

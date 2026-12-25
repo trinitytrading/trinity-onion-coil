@@ -1,0 +1,22 @@
+# Local runtime (never commit keys, filled-in config, or live state)
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+config.json
+config.fleet.json
+keys/
+state/
+logs/
+packets/
+neutral_demo/
+tcp/demo/
+*.log
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

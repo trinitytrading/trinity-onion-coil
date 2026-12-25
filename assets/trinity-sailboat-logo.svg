@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="Trinity sailboat logo">
+  <rect width="256" height="256" rx="36" fill="#071018"/>
+  <circle cx="128" cy="128" r="108" fill="#0e1c28" stroke="#3ec6d8" stroke-width="6"/>
+  <path d="M128 36 L168 118 L88 118 Z" fill="#f4efe4"/>
+  <path d="M128 48 L156 112 L128 112 Z" fill="#3ec6d8"/>
+  <path d="M128 36 L128 168" stroke="#e0b15a" stroke-width="6" stroke-linecap="round"/>
+  <path d="M62 176 C86 158, 170 158, 194 176 L178 198 C150 186, 106 186, 78 198 Z" fill="#1b4f66" stroke="#3ec6d8" stroke-width="4"/>
+  <path d="M78 198 C108 214, 148 214, 178 198" fill="none" stroke="#e0b15a" stroke-width="4"/>
+  <circle cx="78" cy="78" r="10" fill="#3ec6d8"/>
+  <circle cx="178" cy="78" r="10" fill="#e0b15a"/>
+  <circle cx="128" cy="214" r="10" fill="#f4efe4"/>
+  <path d="M78 78 L128 214 L178 78" fill="none" stroke="#8aa4b5" stroke-width="3"/>
+</svg>

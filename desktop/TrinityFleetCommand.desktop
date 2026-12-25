@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Trinity Fleet Command
+Comment=Local Solana Sailors Command Center (dry-run default)
+Exec=python3 desktop/launch_fleet_command.py
+Icon=assets/trinity-sailboat-logo.png
+Terminal=false
+Categories=Office;Finance;
+StartupNotify=true

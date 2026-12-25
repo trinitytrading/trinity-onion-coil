@@ -102,7 +102,7 @@ def r6(x):
     return round(float(x) + 0.0, 6)
 
 def thirds(profit):
-    """HOOD rule: every realized profit splits in thirds. Neutral takes the rounding remainder, so the parts sum exactly."""
+    """Public onion rule: every realized profit splits in thirds. Neutral takes the rounding remainder, so the parts sum exactly."""
     p = r6(profit)
     if p <= 0:
         return {"long": 0.0, "short": 0.0, "neutral": 0.0}

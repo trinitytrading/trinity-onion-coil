@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="fleet-token" content="__FLEET_TOKEN__">
+  <title>Trinity Fleet Command</title>
+  <link rel="stylesheet" href="/app.css">
+  <link rel="icon" href="/logo.svg" type="image/svg+xml">
+</head>
+<body>
+  <div class="wrap">
+    <header class="top">
+      <div class="brand">
+        <img class="logo" src="/logo.svg" width="56" height="56" alt="Trinity sailboat logo">
+        <div>
+          <h1>Trinity Fleet Command</h1>
+          <p class="sub">Solana Sailors Fleet Kit · dry-run default · not financial advice</p>
+        </div>
+      </div>
+      <nav class="header-actions" aria-label="Fleet header">
+        <a class="btn" id="manual-link" href="/Captains_Manual.pdf" target="_blank" rel="noopener">Captain's Manual PDF</a>
+        <span class="chip dry" id="mode-chip">DRY-RUN</span>
+        <span class="chip" id="phase-chip">Phase 1 · 3-Ship Vanguard</span>
+      </nav>
+    </header>
+
+    <section class="status-row" aria-label="Fleet status">
+      <article class="card" id="status-card">
+        <h2>Status</h2>
+        <p id="status-line">Loading local fleet state…</p>
+        <p class="muted" id="mode-help">Laptop Standalone Mode runs local Python. Cloud Agent Mode uses these same buttons.</p>
+      </article>
+      <article class="card" id="reserve-card">
+        <h2>Reserves</h2>
+        <p>Liquid USDC: <strong id="usdc-liquid">—</strong></p>
+        <p>Tier-2 STRCx (unlevered): <strong id="strcx-usd">—</strong></p>
+        <p class="muted">STRCx mint uses 8 decimals. Never assume 9.</p>
+      </article>
+      <article class="card" id="funding-card">
+        <h2>50/50 funding</h2>
+        <p>Each ship: ~$3 USDC for Long layers + ~$3 spot so <em>short_v2</em> can sell to open.</p>
+        <p class="muted">USDC alone cannot sell to open. Keep a small SOL gas reserve.</p>
+      </article>
+    </section>
+
+    <section class="card" aria-labelledby="coils-heading">
+      <h2 id="coils-heading">Active Onion Coils</h2>
+      <div class="tabs" id="coil-tabs" role="tablist" aria-label="Ships and nested coils"></div>
+      <div class="tab-panel" id="coil-panel" role="tabpanel" aria-live="polite">
+        <p id="coil-detail">Select a ship tab.</p>
+      </div>
+      <div class="btn-row">
+        <button type="button" class="btn go" id="btn-spawn" aria-label="Spawn Nested Onion">+ Spawn Nested Onion</button>
+        <button type="button" class="btn" id="btn-pause" aria-label="Pause nested coil">Pause inner coil</button>
+        <button type="button" class="btn go" id="btn-dry-run" aria-label="Run dry-run cycle">Run dry-run cycle</button>
+        <button type="button" class="btn" id="btn-plan" aria-label="Show Phase 1 funding plan">Phase 1 plan</button>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="tape-heading">
+      <h2 id="tape-heading">Closed Fleet Trade Tape</h2>
+      <table id="trade-tape" aria-label="Closed fleet trades">
+        <thead>
+          <tr>
+            <th scope="col">Symbol</th>
+            <th scope="col">Ship</th>
+            <th scope="col">Side</th>
+            <th scope="col">Profit</th>
+            <th scope="col">Fees</th>
+            <th scope="col">Solscan</th>
+          </tr>
+        </thead>
+        <tbody id="tape-body">
+          <tr><td colspan="6">No closed trades yet.</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <p class="foot">Not financial advice. Dry-run never sends a transaction. Keys stay on this computer.</p>
+  </div>
+  <script src="/app.js"></script>
+</body>
+</html>

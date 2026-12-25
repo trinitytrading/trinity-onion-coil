@@ -1,0 +1,40 @@
+:root {
+  --bg: #071018;
+  --panel: #0e1c28;
+  --line: #1e3a4c;
+  --text: #e7f3fb;
+  --muted: #8aa4b5;
+  --sea: #3ec6d8;
+  --sail: #f4efe4;
+  --gold: #e0b15a;
+  --ok: #3dce8a;
+  --bad: #e15b6a;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 "Segoe UI", system-ui, sans-serif; }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 18px 18px 48px; }
+.top { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; align-items: center; border-bottom: 1px solid var(--line); padding-bottom: 14px; }
+.brand { display: flex; gap: 12px; align-items: center; }
+.logo { display: block; }
+h1 { margin: 0; font-size: 22px; letter-spacing: 0.04em; }
+h2 { margin: 0 0 8px; font-size: 13px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+.sub, .muted, .foot { color: var(--muted); }
+.header-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.chip { border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; font-size: 12px; font-weight: 700; }
+.chip.dry { border-color: var(--gold); color: var(--gold); }
+.status-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 16px 0; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin-bottom: 14px; }
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.tab { border: 1px solid var(--line); background: #102433; color: var(--text); border-radius: 8px; padding: 6px 10px; cursor: pointer; }
+.tab[aria-selected="true"] { border-color: var(--sea); color: var(--sea); }
+.tab-panel { min-height: 72px; padding: 8px 0; }
+.btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.btn { display: inline-block; border: 1px solid var(--line); background: #123044; color: var(--text); border-radius: 8px; padding: 8px 12px; font-weight: 700; cursor: pointer; text-decoration: none; }
+.btn.go { border-color: var(--ok); color: var(--ok); }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 7px 6px; border-bottom: 1px solid var(--line); }
+th { color: var(--muted); font-size: 12px; }
+a { color: var(--sea); }
+@media (max-width: 860px) {
+  .status-row { grid-template-columns: 1fr; }
+}
