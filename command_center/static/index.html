@@ -25,6 +25,43 @@
       </nav>
     </header>
 
+    <section class="banner hidden" id="armada-banner" role="status" aria-live="polite">
+      <p id="armada-banner-text">Vanguard cleared +1% realized profit. You can launch the 30-Ship Armada (~$90) whenever you are ready.</p>
+      <button type="button" class="btn go" id="btn-choose-armada" aria-label="Choose 30-Ship Armada path">Launch 30-Ship Armada (~$90)</button>
+    </section>
+
+    <section class="card" id="onboard-card" aria-labelledby="onboard-heading">
+      <h2 id="onboard-heading">Fund → Deploy Fleet</h2>
+      <p id="onboard-prompt">Fund the wallet(s) to the target, then click Deploy Fleet.</p>
+      <div class="path-row" role="radiogroup" aria-label="Launch path">
+        <label class="path-opt"><input type="radio" name="launch-path" id="path-vanguard" value="vanguard" checked> Recommended starter · ~$20 · 3-Ship Vanguard</label>
+        <label class="path-opt"><input type="radio" name="launch-path" id="path-armada" value="armada"> Direct · ~$90 · 30-Ship Armada</label>
+      </div>
+      <p>Target funding: <strong id="fund-target">$20</strong> · Live / observed balance: <strong id="fund-live">$0</strong> · Shortfall: <strong id="fund-shortfall">$20</strong></p>
+      <table id="funding-table" aria-label="Funding addresses and balances">
+        <thead>
+          <tr>
+            <th scope="col">Ship</th>
+            <th scope="col">Funding address</th>
+            <th scope="col">Target</th>
+            <th scope="col">Live balance</th>
+            <th scope="col">Status</th>
+          </tr>
+        </thead>
+        <tbody id="funding-body">
+          <tr><td colspan="5">Loading funding checklist…</td></tr>
+        </tbody>
+      </table>
+      <div class="btn-row">
+        <button type="button" class="btn" id="btn-refresh-funding" aria-label="Refresh live balance check">Refresh balance check</button>
+        <button type="button" class="btn" id="btn-sim-fund" aria-label="Simulate funding for demo or dry-run">Simulate funding (dry-run)</button>
+        <button type="button" class="btn go" id="btn-deploy" aria-label="Deploy Fleet">Deploy Fleet</button>
+        <button type="button" class="btn" id="btn-spawn-fleet" aria-label="Spawn next horizontal fleet">Spawn Fleet #2</button>
+      </div>
+      <p class="muted" id="scale-note">Additional capital should spawn another fleet (Fleet #2, Fleet #3). If you deposit more than the baseline into this fleet, every ship and geometric layer scales proportionally so the 50/50 ratios stay exact.</p>
+      <p class="muted" id="alloc-summary">Allocation preview loads with the funding check.</p>
+    </section>
+
     <section class="status-row" aria-label="Fleet status">
       <article class="card" id="status-card">
         <h2>Status</h2>

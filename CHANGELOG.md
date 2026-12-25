@@ -1,5 +1,12 @@
 # Changelog
 
+## v2.1.0 (2026-12-25)
+
+- Fund → Deploy → Auto-Allocate onboarding in the Command Center, CLI (`--onboard`, `--deploy`), and Captain's Manual.
+- Two launch paths: recommended ~$20 3-Ship Vanguard, or direct ~$90 30-Ship Armada. After +1% Vanguard realized profit, the UI recommends the Armada.
+- Horizontal scaling preferred (Fleet #2, #3, …). Deposits above the path baseline scale every ship and geometric layer proportionally.
+- Dry-run stays ON. **Not financial advice.**
+
 ## v2.0.0 (2026-12-25)
 
 Solana Sailors Fleet Kit.

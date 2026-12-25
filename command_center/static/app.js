@@ -15,6 +15,11 @@
 
   function $(id) { return document.getElementById(id); }
 
+  function currentPath() {
+    var arm = $("path-armada");
+    return arm && arm.checked ? "armada" : "vanguard";
+  }
+
   function renderTabs() {
     var tabs = $("coil-tabs");
     tabs.innerHTML = "";
@@ -90,14 +95,62 @@
     });
   }
 
+  function renderOnboard() {
+    var ob = state.onboarding || {};
+    var fund = ob.funding || {};
+    var alloc = ob.allocation || {};
+    $("onboard-prompt").textContent = fund.prompt || "Fund the wallet(s), then click Deploy Fleet.";
+    $("fund-target").textContent = "$" + (fund.target_usd != null ? fund.target_usd : (ob.target_usd || 20));
+    $("fund-live").textContent = "$" + (fund.live_total_usd != null ? fund.live_total_usd : 0);
+    $("fund-shortfall").textContent = "$" + (fund.shortfall_usd != null ? fund.shortfall_usd : 0);
+    $("btn-deploy").disabled = !fund.deploy_ready;
+    var body = $("funding-body");
+    body.innerHTML = "";
+    var rows = fund.ships || [];
+    if (!rows.length) {
+      body.innerHTML = "<tr><td colspan='5'>Set public addresses in config.fleet.json, then fund the target.</td></tr>";
+    } else {
+      rows.forEach(function (r) {
+        var tr = document.createElement("tr");
+        tr.innerHTML =
+          "<td>" + (r.ship || "") + "</td>" +
+          "<td class='mono'>" + (r.address || "address not set") + "</td>" +
+          "<td>$" + (r.target_usd != null ? r.target_usd : "") + "</td>" +
+          "<td>$" + (r.live_usd != null ? r.live_usd : "0") + "</td>" +
+          "<td class='" + (r.funded ? "ok" : "bad") + "'>" + (r.funded ? "funded" : "needs funding") + "</td>";
+        body.appendChild(tr);
+      });
+    }
+    $("alloc-summary").textContent =
+      (alloc.path_name || "Fleet") + " · " + (alloc.ship_count || "?") + " ships · 50/50 $" +
+      (alloc.long_usdc_per_ship || "?") + " USDC + $" + (alloc.short_spot_per_ship || "?") +
+      " spot per ship · SOL gas " + (alloc.sol_gas_per_ship || 0.02) +
+      " · STRCx $" + (alloc.strcx_usd || 0) +
+      (alloc.scaled_proportionally ? " · scaled x" + alloc.scale : "");
+    $("scale-note").textContent = alloc.horizontal_rule || $("scale-note").textContent;
+    var banner = $("armada-banner");
+    var unlock = ob.unlock || {};
+    if (unlock.armada_recommended) {
+      banner.classList.remove("hidden");
+      $("armada-banner-text").textContent = unlock.banner;
+    } else {
+      banner.classList.add("hidden");
+    }
+    var nextId = ((ob.horizontal || {}).next_fleet_id) || 2;
+    $("btn-spawn-fleet").textContent = "Spawn Fleet #" + nextId;
+    $("btn-spawn-fleet").setAttribute("aria-label", "Spawn Fleet #" + nextId);
+  }
+
   function render() {
     $("mode-chip").textContent = (state.mode || "dry-run").toUpperCase();
-    $("phase-chip").textContent = "Phase " + (state.phase || 1) + (state.phase === 2 ? " · 30-Ship Armada" : " · 3-Ship Vanguard");
+    var path = ((state.onboarding || {}).path) || (state.phase === 2 ? "armada" : "vanguard");
+    $("phase-chip").textContent = path === "armada" ? "Phase 2 · 30-Ship Armada" : "Phase 1 · 3-Ship Vanguard";
     $("status-line").textContent = (state.demo ? "Demo data. " : "") + "Dry-run is ON. Live stays locked.";
     var res = state.reserves || {};
     $("usdc-liquid").textContent = res.usdc_liquid != null ? ("$" + res.usdc_liquid) : "—";
     var sx = res.strcx || {};
     $("strcx-usd").textContent = sx.strcx_usd != null ? ("$" + sx.strcx_usd) : "—";
+    renderOnboard();
     renderTabs();
     renderDetail();
     renderTape();
@@ -110,6 +163,11 @@
         return;
       }
       state = res.body;
+      if (state.onboarding && state.onboarding.path === "armada") {
+        $("path-armada").checked = true;
+      } else if ($("path-vanguard")) {
+        $("path-vanguard").checked = true;
+      }
       render();
     });
   }
@@ -144,6 +202,38 @@
     api("/api/action", { action: "plan" }).then(function (res) {
       $("status-line").textContent = "Phase 1 plan ready: " + ((res.body && res.body.ship_count) || 3) + " ships, dry-run.";
     });
+  });
+  $("btn-refresh-funding").addEventListener("click", function () {
+    api("/api/action", { action: "fund-check", path: currentPath() }).then(function (res) {
+      afterAction(res, "Balance check refreshed.");
+    });
+  });
+  $("btn-sim-fund").addEventListener("click", function () {
+    api("/api/action", { action: "simulate-fund", path: currentPath() }).then(function (res) {
+      afterAction(res, "Dry-run funding recorded. You can Deploy Fleet.");
+    });
+  });
+  $("btn-deploy").addEventListener("click", function () {
+    api("/api/action", { action: "deploy", path: currentPath() }).then(function (res) {
+      afterAction(res, "Deploy Fleet complete — dry-run, no tx.");
+    });
+  });
+  $("btn-spawn-fleet").addEventListener("click", function () {
+    api("/api/action", { action: "spawn-fleet", path: currentPath() }).then(function (res) {
+      afterAction(res, "Horizontal fleet recommendation ready.");
+    });
+  });
+  $("btn-choose-armada").addEventListener("click", function () {
+    $("path-armada").checked = true;
+    api("/api/action", { action: "choose-path", path: "armada" }).then(function (res) {
+      afterAction(res, "Armada path selected. Fund ~$90, then Deploy Fleet.");
+    });
+  });
+  $("path-vanguard").addEventListener("change", function () {
+    api("/api/action", { action: "choose-path", path: "vanguard" }).then(refresh);
+  });
+  $("path-armada").addEventListener("change", function () {
+    api("/api/action", { action: "choose-path", path: "armada" }).then(refresh);
   });
 
   refresh();

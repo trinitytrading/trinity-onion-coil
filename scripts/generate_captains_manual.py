@@ -52,6 +52,10 @@ class Diagram(Flowable):
             self._reserve(c)
         elif self.kind == "command":
             self._command(c)
+        elif self.kind == "onboard":
+            self._onboard(c)
+        elif self.kind == "scaling":
+            self._scaling(c)
 
     def _twosided(self, c):
         w, h = self.width, self.height
@@ -141,6 +145,45 @@ class Diagram(Flowable):
         c.setFillColor(GOLD)
         c.drawString(40, 48, "Dry-run ON by default. --live refuses unless unlocked and confirmed.")
 
+    def _onboard(self, c):
+        w, h = self.width, self.height
+        steps = [("1 FUND", "Show addresses\n+ target + balance"),
+                 ("2 DEPLOY", "Click Deploy Fleet\nallocate 50/50"),
+                 ("3 RUN", "Coils activate\ndry-run default"),
+                 ("4 +1%", "Vanguard unlocks\nArmada banner")]
+        x = 18
+        for title, body in steps:
+            c.setFillColor(SEA)
+            c.roundRect(x, 40, 120, h - 70, 8, fill=1, stroke=0)
+            c.setFillColor(white)
+            c.setFont("Times-Bold", 11)
+            c.drawString(x + 10, h - 58, title)
+            c.setFont("Times-Roman", 9)
+            for i, line in enumerate(body.split("\n")):
+                c.drawString(x + 10, h - 80 - i * 14, line)
+            x += 128
+        c.setFillColor(INK)
+        c.setFont("Times-Bold", 10)
+        c.drawCentredString(w / 2, 16, "Fund → Deploy → Auto-Allocate   ·   ~$20 Vanguard or ~$90 Armada")
+
+    def _scaling(self, c):
+        c.setFillColor(SEA)
+        c.roundRect(24, 50, 200, 110, 8, fill=1, stroke=0)
+        c.setFillColor(GOLD)
+        c.roundRect(250, 50, 230, 110, 8, fill=1, stroke=0)
+        c.setFillColor(white)
+        c.setFont("Times-Bold", 12)
+        c.drawString(40, 130, "HORIZONTAL FIRST")
+        c.drawString(266, 130, "PROPORTIONAL SCALE")
+        c.setFont("Times-Roman", 10)
+        c.drawString(40, 108, "Extra capital → Fleet #2")
+        c.drawString(40, 92, "then Fleet #3, and so on")
+        c.drawString(266, 108, ">$20 on 3-ship or >$90 on 30-ship")
+        c.drawString(266, 92, "every ship + ladder scales")
+        c.setFillColor(INK)
+        c.setFont("Times-Bold", 10)
+        c.drawString(24, 24, "Ratios stay exact: 50/50 USDC+spot, SOL gas, optional STRCx")
+
 
 def header_footer(canvas, doc):
     canvas.saveState()
@@ -189,8 +232,9 @@ def build():
     story.append(Paragraph("2. Geometric ladder and 50/50 funding", h))
     story.append(Paragraph(
         "Layer sizes follow 0.5x → 1x → 2x → 4x → 8x inside a 15% price span. "
-        "Fund each ship 50/50: about $3 USDC for Long layers, about $3 spot token so short_v2 can sell to open immediately, "
-        "plus a small SOL gas reserve. Phase 1 is the 3-Ship Vanguard on $JUP, about $18 trading capital.", body))
+        "Fund each ship 50/50: USDC for Long layers plus spot token so short_v2 can sell to open immediately, "
+        "plus a small SOL gas reserve. The recommended starter is the ~$20 3-Ship Vanguard "
+        "(~$18 trading capital plus gas/STRCx buffer).", body))
     story.append(Spacer(1, 8))
     story.append(Diagram("ladder"))
     story.append(Paragraph(
@@ -231,12 +275,35 @@ def build():
     story.append(Spacer(1, 8))
     story.append(Diagram("command"))
 
+    story.append(Paragraph("6. Fund → Deploy → Auto-Allocate and scaling", h))
+    story.append(Paragraph(
+        "When setup completes, the Command Center and <font face='Courier'>python fleet_runner.py --onboard</font> "
+        "show each ship’s public funding address, the target amount, and a live or observed balance check. "
+        "Fund the wallets, then click <b>Deploy Fleet</b>. Deploy computes the exact strategy ratios "
+        "(50/50 USDC + spot per ship, SOL gas reserve, optional STRCx Tier-2) and activates the coils. "
+        "Dry-run stays ON. Live still needs an explicit unlock and a typed LIVE.", body))
+    story.append(Spacer(1, 8))
+    story.append(Diagram("onboard", height=2.8 * inch))
+    story.append(Paragraph(
+        "<b>Recommended starter:</b> fund ~$20 and deploy the 3-Ship Vanguard. "
+        "Once that fleet reaches <b>+1% realized profit</b>, the Command Center shows a banner recommending "
+        "the 30-Ship Armada (~$90) whenever you are ready. "
+        "<b>Direct Armada:</b> you may instead fund ~$90 and deploy 30 ships immediately.", body))
+    story.append(Paragraph(
+        "<b>Capital scaling:</b> additional capital should spawn additional fleets "
+        "(Fleet #2, Fleet #3, and so on) rather than crowding more into one fleet. "
+        "If you deposit more than the baseline — more than $20 into the 3-ship or more than $90 into the 30-ship — "
+        "the allocator automatically scales every ship and geometric layer proportionally so all strategy ratios stay exact.", body))
+    story.append(Spacer(1, 8))
+    story.append(Diagram("scaling"))
+
     story.append(Paragraph("Safety checklist", h))
     items = [
         "Dry-run is the default. --live refuses unless --unlock-live and you type LIVE.",
         "Never paste a private key into chat, a website, or a log.",
         "Confirm mint decimals on-chain before enabling a new symbol.",
         "Keep 50/50 USDC + spot on every two-sided ship.",
+        "Prefer spawning Fleet #2 over crowding extra capital into one fleet.",
         "Not financial advice.",
     ]
     story.append(ListFlowable([ListItem(Paragraph(x, body)) for x in items], bulletType="bullet"))

@@ -17,6 +17,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
+from fleet.allocator import (
+    allocate_capital, apply_allocation_to_fleet, armada_unlock, funding_prompt,
+    horizontal_recommendation,
+)
 from fleet.engine import park_and_spawn, simulate_ship_cycle
 from fleet.funding import phase1_vanguard, phase2_armada_scaffold, ship_funding
 from fleet.ladder import MULTIPLIERS, SPAN_PCT, ladder_plan, long_add_prices, short_add_prices
@@ -235,7 +239,53 @@ check(g, "API state dry-run", code == 200 and st.get("mode") == "dry-run")
 check(g, "demo tape says dry-run no tx", any("dry-run" in str(r.get("solscan")) for r in st.get("tape") or []))
 code, pdf, ph = http("GET", "/Captains_Manual.pdf")
 check(g, "manual PDF served", code == 200 and pdf[:5] == b"%PDF-")
+check(g, "Deploy Fleet button", "Deploy Fleet" in html_s and "btn-deploy" in html_s)
+check(g, "funding table markup", "funding-table" in html_s and "Fund" in html_s)
+check(g, "launch path radios", "path-vanguard" in html_s and "path-armada" in html_s)
+check(g, "armada banner markup", "armada-banner" in html_s)
+code, body, _ = http("GET", "/api/state", token)
+st = json.loads(body.decode())
+ob = st.get("onboarding") or {}
+check(g, "onboarding shows funding prompt", "Fund" in str((ob.get("funding") or {}).get("prompt") or ""), ob)
+check(g, "vanguard target $20", (ob.get("target_usd") == 20) or ((ob.get("funding") or {}).get("target_usd") == 20), ob)
+code, body, _ = http("POST", "/api/action", token, {"action": "simulate-fund", "path": "vanguard"})
+check(g, "simulate funding", code == 200)
+code, body, _ = http("POST", "/api/action", token, {"action": "deploy", "path": "vanguard"})
+dep = json.loads(body.decode())
+check(g, "deploy fleet dry-run", code == 200 and dep.get("deployed") is True, dep)
 httpd.shutdown()
+
+# ----- allocator / scaling -----
+g = "allocator"
+v = allocate_capital("vanguard", 20.0)
+check(g, "vanguard $20 funds 3 ships", v["funded"] and v["ship_count"] == 3)
+check(g, "vanguard 50/50 $3+$3", abs(v["long_usdc_per_ship"] - 3.0) < 1e-9 and abs(v["short_spot_per_ship"] - 3.0) < 1e-9)
+check(g, "vanguard STRCx buffer $2", abs(v["strcx_usd"] - 2.0) < 1e-9)
+v_lo = allocate_capital("vanguard", 10.0)
+check(g, "underfunded vanguard not ready", v_lo["funded"] is False and v_lo["shortfall_usd"] == 10.0)
+v2 = allocate_capital("vanguard", 40.0)
+check(g, ">$20 scales proportionally x2", v2["scaled_proportionally"] and abs(v2["scale"] - 2.0) < 1e-9)
+check(g, "scaled ship stays 50/50", abs(v2["long_usdc_per_ship"] - v2["short_spot_per_ship"]) < 1e-9)
+check(g, "scaled long ladder doubles", abs(v2["ships"][0]["ladder_long"]["sizes_usd"][1] - 2 * v["ships"][0]["ladder_long"]["sizes_usd"][1]) < 1e-5)
+a = allocate_capital("armada", 90.0)
+check(g, "armada $90 is 30 ships", a["funded"] and a["ship_count"] == 30)
+check(g, "armada 50/50", abs(a["long_usdc_per_ship"] - a["short_spot_per_ship"]) < 1e-9)
+a2 = allocate_capital("armada", 180.0)
+check(g, ">$90 armada scales x2", a2["scaled_proportionally"] and abs(a2["per_ship_trading_usd"] - 2 * a["per_ship_trading_usd"]) < 1e-9)
+u0 = armada_unlock(0.10, 20.0, "vanguard")
+u1 = armada_unlock(0.20, 20.0, "vanguard")
+check(g, "+1% unlocks armada banner", u0["armada_recommended"] is False and u1["armada_recommended"] is True and u1["banner"])
+h = horizontal_recommendation(20.0, "vanguard", 1)
+check(g, "extra $20 recommends Fleet #2", h["recommend_spawn"] and h["next_fleet_id"] == 2)
+prompt = funding_prompt(v, [{"name": "S1", "address": "DemoAddr", "target_usd": 6.67}], {"S1": {"usd": 0}})
+check(g, "funding prompt asks to fund", "Fund" in prompt["prompt"] and prompt["deploy_ready"] is False, prompt)
+fleet = default_fleet_state()
+apply_allocation_to_fleet(fleet, v)
+check(g, "deploy writes 3 allocated ships", fleet["deployed"] and len(fleet["ships"]) == 3)
+r = subprocess.run([sys.executable, str(ROOT / "fleet_runner.py"), "--onboard", "--deposited", "0"], cwd=str(ROOT), capture_output=True, text=True)
+check(g, "CLI onboard summary", r.returncode == 0 and "Fund" in r.stdout, r.stdout + r.stderr)
+r = subprocess.run([sys.executable, str(ROOT / "fleet_runner.py"), "--deploy", "--deposited", "5"], cwd=str(ROOT), capture_output=True, text=True)
+check(g, "CLI deploy refuses underfunded", r.returncode == 2 and "not funded" in r.stdout, r.stdout + r.stderr)
 
 print("\n| group | passed | total |\n|---|---|---|")
 for gr in dict.fromkeys(x[0] for x in ROWS):

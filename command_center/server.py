@@ -30,10 +30,14 @@ STATIC = HERE / "static"
 BASE = HERE.parent
 sys.path.insert(0, str(BASE))
 
+from fleet.allocator import (
+    allocate_capital, apply_allocation_to_fleet, armada_unlock, funding_prompt,
+    horizontal_recommendation, path_spec, realized_profit_usd,
+)
 from fleet.engine import park_and_spawn, simulate_ship_cycle
 from fleet.nested import inspect_book, pause_coil
 from fleet.planner import plan_phase1, plan_strcx
-from fleet.state import default_fleet_state, load_fleet, save_fleet
+from fleet.state import default_fleet_state, load_fleet, load_json, save_fleet
 from fleet.strcx import accounting
 
 HOST, PORT, TOKEN, DEMO = "127.0.0.1", 8787, secrets.token_urlsafe(24), False
@@ -74,7 +78,111 @@ def demo_state():
     fleet["reserves"]["strcx"]["raw"] = 2_000_000  # 0.02 STRCx at 8 decimals
     fleet["reserves"]["strcx"]["ui"] = 0.02
     fleet["reserves"]["strcx"]["usd"] = 2.0
+    fleet["path"] = "vanguard"
+    fleet["deployed"] = False
+    fleet["onboarding"] = {"stage": "fund", "path": "vanguard", "target_usd": 20.0, "deposited_usd": 0.0}
+    fleet["balances"] = {
+        "S1": {"usd": 0.0, "address": "DemoVanguardShip1111111111111111111111111"},
+        "S2": {"usd": 0.0, "address": "DemoVanguardShip2222222222222222222222222"},
+        "S3": {"usd": 0.0, "address": "DemoVanguardShip3333333333333333333333333"},
+    }
+    for name, ship in fleet["ships"].items():
+        ship["address"] = fleet["balances"][name]["address"]
     return fleet
+
+
+def config_addresses(path: str) -> list:
+    spec = path_spec(path)
+    cfg = load_json(DATA / "config.fleet.json", {}) or {}
+    ships_cfg = {s.get("name"): s for s in (cfg.get("ships") or [])}
+    rows = []
+    if spec["id"] == "armada":
+        for i in range(1, spec["ships"] + 1):
+            name = f"A{i:02d}"
+            row = ships_cfg.get(name) or {}
+            rows.append({"name": name, "address": row.get("address") or "",
+                         "target_usd": spec["baseline_usd"] / spec["ships"]})
+    else:
+        for name in ("S1", "S2", "S3"):
+            row = ships_cfg.get(name) or {}
+            addr = row.get("address") or ""
+            rows.append({"name": name, "address": addr, "target_usd": spec["baseline_usd"] / spec["ships"]})
+    return rows
+
+
+def onboarding_view(fleet: dict) -> dict:
+    path = (fleet.get("onboarding") or {}).get("path") or fleet.get("path") or "vanguard"
+    spec = path_spec(path)
+    deposited = float((fleet.get("onboarding") or {}).get("deposited_usd") or 0.0)
+    bals = fleet.get("balances") or {}
+    live = deposited
+    if bals:
+        live = max(live, sum(float((b or {}).get("usd") or 0) for b in bals.values()))
+    alloc = allocate_capital(path, live if live > 0 else spec["baseline_usd"])
+    alloc["deposited_usd"] = round(live, 6)
+    alloc["funded"] = live + 1e-12 >= spec["baseline_usd"]
+    alloc["shortfall_usd"] = round(max(spec["baseline_usd"] - live, 0.0), 6)
+    addresses = []
+    if DEMO:
+        if spec["id"] == "armada":
+            for i in range(1, 31):
+                name = f"A{i:02d}"
+                addresses.append({
+                    "name": name,
+                    "address": f"DemoArmadaShip{i:02d}111111111111111111111111",
+                    "target_usd": spec["baseline_usd"] / 30,
+                })
+        else:
+            for name in ("S1", "S2", "S3"):
+                addresses.append({
+                    "name": name,
+                    "address": (fleet.get("ships") or {}).get(name, {}).get("address")
+                    or (bals.get(name) or {}).get("address") or "",
+                    "target_usd": spec["baseline_usd"] / 3,
+                })
+    else:
+        addresses = config_addresses(path)
+        for row in addresses:
+            ship = (fleet.get("ships") or {}).get(row["name"]) or {}
+            stored = bals.get(row["name"]) or {}
+            if not row["address"]:
+                row["address"] = ship.get("address") or stored.get("address") or ""
+    bal_map = {}
+    per = (live / max(len(addresses), 1)) if addresses else 0.0
+    for row in addresses:
+        stored = bals.get(row["name"]) or {}
+        bal_map[row["name"]] = {"usd": stored.get("usd") if stored.get("usd") is not None else per}
+    prompt = funding_prompt(alloc, addresses, bal_map)
+    if live + 1e-12 >= spec["baseline_usd"]:
+        prompt["funded"] = True
+        prompt["deploy_ready"] = True
+        prompt["live_total_usd"] = round(live, 6)
+        prompt["shortfall_usd"] = 0.0
+        prompt["prompt"] = "Wallets look funded. Click Deploy Fleet to allocate 50/50 USDC + spot, SOL gas, and optional STRCx."
+    else:
+        prompt["live_total_usd"] = round(live, 6)
+        prompt["shortfall_usd"] = round(spec["baseline_usd"] - live, 6)
+        prompt["deploy_ready"] = False
+        prompt["prompt"] = f"Fund the wallet(s) to the ${spec['baseline_usd']:.0f} target, then click Deploy Fleet."
+    realized = realized_profit_usd(fleet.get("tape") or [])
+    capital = float(fleet.get("baseline_usd") or spec["baseline_usd"])
+    unlock = armada_unlock(realized, capital, "vanguard")
+    # Banner only after the Vanguard is deployed and has cleared +1% realized profit.
+    if not fleet.get("deployed") or (fleet.get("path") or "vanguard") != "vanguard":
+        unlock["armada_recommended"] = False
+        unlock["banner"] = None
+    extra = max(live - spec["baseline_usd"], 0.0)
+    return {
+        "stage": "deployed" if fleet.get("deployed") else ("deploy" if prompt["deploy_ready"] else "fund"),
+        "path": path,
+        "target_usd": spec["baseline_usd"],
+        "deposited_usd": round(live, 6),
+        "allocation": alloc,
+        "funding": prompt,
+        "unlock": unlock,
+        "horizontal": horizontal_recommendation(extra, path, int(fleet.get("fleet_id") or 1)),
+        "deployed": bool(fleet.get("deployed")),
+    }
 
 
 def demo_fleet():
@@ -126,6 +234,8 @@ def build_state():
         "manual": "/Captains_Manual.pdf",
         "laptop_standalone": True,
         "cloud_agent_mode": True,
+        "onboarding": onboarding_view(fleet),
+        "deployed": bool(fleet.get("deployed")),
     }
 
 
@@ -169,6 +279,57 @@ def do_action(body):
             return 200, plan_strcx()
         if action in ("plan", "inspect"):
             return 200, plan_phase1() if action == "plan" else build_state()
+        if action == "choose-path":
+            path = body.get("path") or "vanguard"
+            spec = path_spec(path)
+            fleet["path"] = spec["id"]
+            fleet["phase"] = spec["phase"]
+            fleet.setdefault("onboarding", {})
+            fleet["onboarding"].update({
+                "path": spec["id"], "target_usd": spec["baseline_usd"],
+                "deposited_usd": 0.0, "stage": "fund",
+            })
+            fleet["deployed"] = False
+            fleet["balances"] = {}
+            return 200, {"ok": True, "demo": True, "path": spec["id"],
+                         "note": f"{spec['name']} selected. Fund ~${spec['baseline_usd']:.0f}, then Deploy Fleet."}
+        if action in ("fund-check", "simulate-fund"):
+            path = body.get("path") or fleet.get("path") or "vanguard"
+            spec = path_spec(path)
+            if action == "simulate-fund":
+                fleet.setdefault("onboarding", {})["deposited_usd"] = spec["baseline_usd"]
+                fleet["onboarding"]["path"] = spec["id"]
+                per = spec["baseline_usd"] / spec["ships"]
+                bals = {}
+                names = [f"A{i:02d}" for i in range(1, 31)] if spec["id"] == "armada" else ["S1", "S2", "S3"]
+                for n in names:
+                    bals[n] = {"usd": per}
+                fleet["balances"] = bals
+            view = onboarding_view(fleet)
+            return 200, {"ok": True, "demo": True, "onboarding": view,
+                         "note": ("Dry-run funding recorded at the target. Click Deploy Fleet."
+                                  if action == "simulate-fund" else view["funding"]["prompt"])}
+        if action == "deploy":
+            path = body.get("path") or fleet.get("path") or "vanguard"
+            spec = path_spec(path)
+            deposited = float((fleet.get("onboarding") or {}).get("deposited_usd") or 0.0)
+            if deposited + 1e-12 < spec["baseline_usd"]:
+                return 400, {"error": f"not funded: ${deposited:.2f} < ${spec['baseline_usd']:.0f} target"}
+            alloc = allocate_capital(path, deposited)
+            apply_allocation_to_fleet(fleet, alloc)
+            fleet["tape"] = fleet.get("tape") or []
+            for ship in fleet["ships"].values():
+                book = ship["book"]
+                book["long"]["coils"][0]["status"] = "open"
+                book["long"]["coils"][0]["layers"] = [{"n": 1, "usd": ship["funding"]["long_usdc"] * 0.5 / 15.5 * 0.5, "px": 0.25, "status": "open"}]
+                book["short_v2"]["coils"][0]["status"] = "open"
+                book["short_v2"]["coils"][0]["layers"] = [{"n": 1, "usd": ship["funding"]["short_spot_usd"] * 0.5 / 15.5 * 0.5, "px": 0.25, "status": "open"}]
+            return 200, {"ok": True, "demo": True, "deployed": True, "path": path,
+                         "note": "Deploy Fleet allocated 50/50 ratios and activated coils. dry-run — no tx."}
+        if action == "spawn-fleet":
+            path = body.get("path") or fleet.get("path") or "vanguard"
+            rec = horizontal_recommendation(path_spec(path)["baseline_usd"], path, int(fleet.get("fleet_id") or 1))
+            return 200, {"ok": True, "demo": True, "horizontal": rec, "note": rec["note"]}
         return 400, {"error": "unknown action"}
     if action == "dry-run":
         fleet = load_fleet(DATA)
@@ -192,6 +353,52 @@ def do_action(body):
         return 200, plan_strcx()
     if action == "inspect":
         return 200, build_state()
+    if action == "choose-path":
+        fleet = load_fleet(DATA)
+        spec = path_spec(body.get("path") or "vanguard")
+        fleet["path"] = spec["id"]
+        fleet["phase"] = spec["phase"]
+        fleet["deployed"] = False
+        fleet["balances"] = {}
+        fleet.setdefault("onboarding", {})
+        fleet["onboarding"].update({
+            "path": spec["id"], "target_usd": spec["baseline_usd"],
+            "deposited_usd": 0.0, "stage": "fund",
+        })
+        save_fleet(DATA, fleet)
+        return 200, {"ok": True, "path": spec["id"],
+                     "note": f"{spec['name']} selected. Fund ~${spec['baseline_usd']:.0f}, then Deploy Fleet."}
+    if action == "fund-check":
+        return 200, {"ok": True, "onboarding": onboarding_view(load_fleet(DATA)),
+                     "note": onboarding_view(load_fleet(DATA))["funding"]["prompt"]}
+    if action == "simulate-fund":
+        fleet = load_fleet(DATA)
+        spec = path_spec(body.get("path") or fleet.get("path") or "vanguard")
+        fleet.setdefault("onboarding", {})
+        fleet["onboarding"]["path"] = spec["id"]
+        fleet["onboarding"]["deposited_usd"] = spec["baseline_usd"]
+        fleet["onboarding"]["target_usd"] = spec["baseline_usd"]
+        save_fleet(DATA, fleet)
+        return 200, {"ok": True, "mode": "dry-run",
+                     "note": "Dry-run funding recorded at the target. Click Deploy Fleet. No tx."}
+    if action == "deploy":
+        fleet = load_fleet(DATA)
+        path = body.get("path") or fleet.get("path") or "vanguard"
+        spec = path_spec(path)
+        deposited = float((fleet.get("onboarding") or {}).get("deposited_usd") or 0.0)
+        if deposited + 1e-12 < spec["baseline_usd"]:
+            return 400, {"error": f"not funded: ${deposited:.2f} < ${spec['baseline_usd']:.0f} target"}
+        alloc = allocate_capital(path, deposited, fleet_id=int(fleet.get("fleet_id") or 1))
+        apply_allocation_to_fleet(fleet, alloc)
+        save_fleet(DATA, fleet)
+        activated = [simulate_ship_cycle(DATA, name, float(body.get("price") or 0.25)) for name in list(fleet["ships"])]
+        return 200, {"ok": True, "mode": "dry-run", "deployed": True, "ships": len(activated),
+                     "note": "Deploy Fleet allocated 50/50 ratios and activated coils. dry-run — no tx."}
+    if action == "spawn-fleet":
+        fleet = load_fleet(DATA)
+        path = body.get("path") or fleet.get("path") or "vanguard"
+        rec = horizontal_recommendation(path_spec(path)["baseline_usd"], path, int(fleet.get("fleet_id") or 1))
+        return 200, {"ok": True, "horizontal": rec, "note": rec["note"]}
     return 400, {"error": "unknown action"}
 
 

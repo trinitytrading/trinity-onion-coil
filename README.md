@@ -13,7 +13,18 @@ Each ship is a Solana wallet. Every ship runs **both**:
 
 Fund each ship **50/50**: about **$3 USDC** for Long layers **plus** about **$3 spot token** so `short_v2` can `sell to open` immediately. USDC alone cannot `sell to open`. Keep a small SOL gas reserve.
 
-Phase 1 is the **3-Ship Vanguard** on `$JUP` (~$18 trading capital). Phase 2 is a **30-Ship Armada** scaffold: config-driven symbols, each mint and decimal verified. Unverified mints are never invented.
+## Fund → Deploy → Auto-Allocate
+
+When setup completes, the Command Center (`http://127.0.0.1:8787`) and `python fleet_runner.py --onboard` show each ship’s **public funding address**, the **target amount**, and a **live/observed balance check**. Fund the wallets, then click **Deploy Fleet** (or run `python fleet_runner.py --deploy --deposited 20`). Deploy allocates the exact strategy ratios — 50/50 USDC + spot per ship, SOL gas, optional STRCx Tier-2 — and activates the coils. Dry-run stays ON; live still needs `--live`, `--unlock-live`, and a typed `LIVE`.
+
+Two launch paths:
+
+- **Recommended starter (`~$20` 3-Ship Vanguard).** Default. After the fleet reaches **+1% realized profit**, the Command Center shows a banner recommending the **30-Ship Armada (`~$90`)** whenever you are ready.
+- **Direct Armada (`~$90`).** Choose this path and fund `~$90` to deploy 30 ships immediately.
+
+**Capital scaling:** additional capital should **spawn additional fleets** (Fleet #2, Fleet #3, …) rather than crowding more into one fleet. If you deposit more than the baseline (`>$20` into the 3-ship or `>$90` into the 30-ship), the allocator **scales every ship and geometric layer proportionally** so the ratios stay exact.
+
+Phase 1 trading capital is ~$18 inside the ~$20 starter (the rest is gas/STRCx buffer). Phase 2 is a 30-ship fleet on verified mints only. Unverified mints are never invented.
 
 ## Per-mint decimals (never hardcode 9)
 
@@ -37,6 +48,8 @@ cp config.fleet.example.json config.fleet.json     # fleet kit
 python fleet_runner.py --math-test
 python fleet_runner.py --verify-mints
 python fleet_runner.py --plan
+python fleet_runner.py --onboard
+python fleet_runner.py --deploy --path vanguard --deposited 20
 python onion_runner.py --math-test
 ```
 
@@ -55,6 +68,7 @@ python command_center/server.py
 - **+ Spawn Nested Onion** when a coil is parked.
 - Closed trade tape: `$SYMBOL`, side (`sell to close` / `buy to close`), profit, fees, Solscan link (`dry-run — no tx` in dry-run).
 - Header link opens [docs/Captains_Manual.pdf](docs/Captains_Manual.pdf).
+- **Fund → Deploy:** funding addresses, target, live balance check, **Deploy Fleet**, +1% Armada banner, horizontal Fleet #2 spawn.
 
 Desktop installers (custom Trinity sailboat icon):
 

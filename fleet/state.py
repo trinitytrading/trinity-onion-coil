@@ -79,6 +79,18 @@ def default_fleet_state(price: float = 0.25) -> dict:
             "strcx": empty_reserve(),
         },
         "tape": [],
+        "path": "vanguard",
+        "fleet_id": 1,
+        "fleets": [{"id": 1, "path": "vanguard", "baseline_usd": 20.0, "ship_count": 3}],
+        "deployed": False,
+        "baseline_usd": 20.0,
+        "onboarding": {
+            "stage": "fund",
+            "path": "vanguard",
+            "target_usd": 20.0,
+            "deposited_usd": 0.0,
+        },
+        "balances": {},
     }
 
 

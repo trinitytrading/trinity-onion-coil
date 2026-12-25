@@ -19,8 +19,8 @@ You are helping me run the open-source **Solana Sailors Fleet Kit** from this re
 1. Create a venv, `pip install -r requirements.txt`.
 2. Copy `config.fleet.example.json` to `config.fleet.json` (public addresses only).
 3. Run `python fleet_runner.py --math-test` and `python fleet_runner.py --verify-mints`.
-4. Run `python fleet_runner.py --plan` (Phase 1: 3-Ship Vanguard, ~$18).
-5. Each ship is funded 50/50: ~$3 USDC for Long layers + ~$3 spot token so `short_v2` can `sell to open` + small SOL gas. USDC alone cannot `sell to open`.
+4. Run `python fleet_runner.py --onboard` and show me the funding addresses, ~$20 Vanguard target, and balance check. Default path is the recommended ~$20 3-Ship Vanguard. I may instead choose the ~$90 30-Ship Armada.
+5. Each ship is funded 50/50: USDC for Long layers + spot token so `short_v2` can `sell to open` + small SOL gas. USDC alone cannot `sell to open`. After I fund, run `--deploy` or tell me to click **Deploy Fleet**. If I deposit more than $20 (or $90 on Armada), scale every ship and layer proportionally. Extra capital after that should spawn Fleet #2, Fleet #3, not more ships in the same fleet. After +1% realized Vanguard profit, recommend the Armada.
 6. Every ship runs BOTH a Long coil (`sell to close` at +1.25% gross / ~+1.0% net) AND a `short_v2` coil.
 7. Ladder: `0.5x → 1x → 2x → 4x → 8x` inside a 15% span.
 8. Optional unlevered STRCx Tier-2 reserve beside liquid USDC (`python fleet_runner.py --plan-strcx`).
