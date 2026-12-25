@@ -1,0 +1,96 @@
+{
+  "execute_swaps": false,
+  "dry_run": true,
+  "max_fleets": 100,
+  "state_dir": "./state",
+  "rpc_url": "https://api.mainnet-beta.solana.com",
+  "note": "Public example config. Fill public Solana wallet addresses only. Dry-run stays ON. Not financial advice.",
+  "harbor": {
+    "capacity": 100,
+    "at_sea": 1,
+    "docked": 1,
+    "open_berths": 98,
+    "bear_armor_berths": [91, 100]
+  },
+  "fleets": [
+    {
+      "id": "fleet-1",
+      "name": "Fleet 1",
+      "berth": 1,
+      "status": "at_sea",
+      "active": true,
+      "funded": true,
+      "wallet_file": "./wallets/fleet1.json",
+      "address": "",
+      "open_pnl_pct": -2.4,
+      "closed_profit_usd": 0.0
+    },
+    {
+      "id": "fleet-2",
+      "name": "Fleet 2",
+      "berth": 2,
+      "status": "docked",
+      "active": true,
+      "funded": true,
+      "wallet_file": "./wallets/fleet2.json",
+      "address": "",
+      "open_pnl_pct": 0.8,
+      "closed_profit_usd": 0.0
+    }
+  ],
+  "shipyard_fund": {
+    "off_the_top_pct": 0.10,
+    "fleet_unit_cost_usd": 110,
+    "founder_funded_fleets": 2,
+    "self_built_fleets": 0,
+    "balance_usd": 0.0,
+    "post_cap_mode": "scale_fleet_size"
+  },
+  "treasury_cycle": {
+    "name": "50/50 Shannon's Demon",
+    "target_strcx_pct": 0.50,
+    "target_jlusdc_pct": 0.50,
+    "strcx_symbol": "STRCx",
+    "strcx_mint": "Xs78JED6PFZxWc2wCEPspZW9kL3Se5J7L5TChKgsidH",
+    "strcx_decimals": 8,
+    "jlusdc_symbol": "jlUSDC",
+    "jlusdc_mint": "9BEcn9aPEmhSPbPQeFGjidRiEKki46fVQDyPpSQXPA2D",
+    "jlusdc_decimals": 6,
+    "usdc_mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+    "strcx_price_usd": 97.0,
+    "strcx_usd": 50.0,
+    "jlusdc_usd": 50.0,
+    "idle_usdc": 0.0,
+    "jlusdc_yield_usd": 0.0,
+    "min_move_usd": 1.50,
+    "average_down_below": 95.0,
+    "hold_band_low": 95.0,
+    "hold_band_high": 99.0,
+    "trim_above": 99.0
+  },
+  "staged_launch_triggers": {
+    "scouts": 3,
+    "scout_budget_usd": 20,
+    "scout_launch_on": ["win_momentum", "drawdown"],
+    "main_vessels": 30,
+    "main_budget_usd": 90,
+    "main_launch_on": "main_drag_only",
+    "scouts_launched": false,
+    "main_launched": false
+  },
+  "lead_fleet_baton": {
+    "cooldown_minutes": 15,
+    "min_drawdown_margin_pct": 0.25,
+    "current_lead_id": null,
+    "last_handoff_at": null,
+    "lead_receives": ["reserve_tailwind", "profit_rescue"]
+  },
+  "profit_flow": {
+    "shipyard_off_the_top_pct": 0.10,
+    "remaining_split": "30/30/30",
+    "self_strategy_pct_of_net": 0.30,
+    "lead_rescue_pct_of_net": 0.30,
+    "reserves_pct_of_net": 0.30,
+    "reserves_split": "50/50 STRCx / jlUSDC"
+  }
+}

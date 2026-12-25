@@ -109,6 +109,40 @@ Unlevered `STRCx` sits beside the liquid USDC reserve. No borrow. Dry-run accoun
 python fleet_runner.py --plan-strcx
 ```
 
+## The Harbor (100-Fleet Navy & 10% Shipyard Fund)
+
+The Harbor is the public Solana onion multi-fleet navy. Capacity is **100 fleets**. Day-one occupancy is **1 At Sea · 1 Docked · 98 Open Berths**. Each fleet is a set of Solana wallets running the same two-sided onion: Long coils **sell to close**, `short_v2` coils **sell to open** and **buy to close**. Berths **#91–#100** are bear-market armor: those last 10 fleets sit in Harbor compounding reserve yield through extreme drawdowns.
+
+**10% Shipyard Fund.** 10% of ALL net winnings — closed trading profits and reserve yield — flows off the top into the Shipyard Fund. Each self-built fleet costs **$110**. The coordinator tracks `founder_funded_fleets: 2` separately from `self_built_fleets`. When the navy reaches 100 fleets, that 10% switches to `scale_fleet_size` and grows existing fleets instead of opening a 101st berth.
+
+**Remaining 90% splits 30% / 30% / 30%** (`1/3 · 1/3 · 1/3` of the remaining 90%):
+
+- self strategy / bucket
+- deepest lead-fleet rescue
+- stable reserves on a **50/50 STRCx / jlUSDC** Shannon's Demon cycle (`15% STRCx` + `15% jlUSDC`)
+
+The lead-fleet baton goes to whichever active fleet has the deepest `open_pnl_pct` drawdown. That fleet receives reserve tailwind and profit rescue. Handoffs wait for `cooldown_minutes=15` and a `min_drawdown_margin_pct=0.25` deeper print.
+
+**Staged launch + band compression.** 3 Scouts (`$20`) launch on either winning momentum or drawdown at the scout band. 30 Main Vessels (`$90`) stay reserved strictly for main drag and never launch on positive gains. Bands compress as more fleets are funded:
+
+| Funded fleets | Scout band | Main drag |
+|---|---|---|
+| 2–10 | ±5.0% | −10.0% |
+| 20 | ±2.5% | −5.0% |
+| 50–100 | ±1.0% | −2.0% |
+
+Shannon's Demon keeps the reserve book at 50% `STRCx` (`Xs78JED6PFZxWc2wCEPspZW9kL3Se5J7L5TChKgsidH`) / 50% Jupiter Lend `jlUSDC` (`9BEcn9aPEmhSPbPQeFGjidRiEKki46fVQDyPpSQXPA2D`). Below `$95`, `jlUSDC` yield (`>= $1.50`) and excess stables buy `STRCx`. From `$95` to `$99` the book holds, and idle USDC parks in `jlUSDC`. Above `$99`, only excess `STRCx` above 50% sells back into `jlUSDC`.
+
+The coordinator is dry-run by default (`execute_swaps: false`). It refuses to read any filename containing `keypair`, `secret`, `private`, or `.env`. Copy `fleet-coordinator/coordinator_config.example.json` and fill public addresses only.
+
+```bash
+python fleet-coordinator/fleet_coordinator.py --self-test
+python fleet-coordinator/fleet_coordinator.py --once
+python fleet-coordinator/fleet_coordinator.py --once --config fleet-coordinator/coordinator_config.example.json
+```
+
+**Not financial advice.**
+
 ## How to Use the Simulator, Walk-Forward & Backtest Lab
 
 Open the Command Center **Simulator & Lab** tab, or:
@@ -148,6 +182,7 @@ See [EASY_SETUP.md](EASY_SETUP.md) and [CHANGELOG.md](CHANGELOG.md).
 python tests/test_fleet_kit.py
 python tests/e2e_yield.py
 python tests/e2e_neutral.py
+python fleet-coordinator/fleet_coordinator.py --self-test
 python fleet_runner.py --dry-run
 python fleet_runner.py --backtest --days 30
 python scripts/generate_captains_manual.py
