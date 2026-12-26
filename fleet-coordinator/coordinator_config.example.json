@@ -40,11 +40,22 @@
   ],
   "shipyard_fund": {
     "off_the_top_pct": 0.10,
+    "deployment_mode": "ship_by_ship",
+    "hull_unit_usd": 3.0,
+    "ata_rent_buffer_usd": 0.35,
+    "ata_rent_sol_per_mint": 0.00204,
+    "hulls_per_fleet": 33,
+    "hulls_launched_in_current_fleet": 0,
     "fleet_unit_cost_usd": 110,
+    "fleet_unit_usd": 110.0,
+    "navy_cap_fleets": 100,
+    "sweep_chunk_usd": 3.0,
+    "jlusdc_park_chunk_usd": 1.5,
     "founder_funded_fleets": 2,
     "self_built_fleets": 0,
     "balance_usd": 0.0,
-    "post_cap_mode": "scale_fleet_size"
+    "post_cap_mode": "scale_fleet_size",
+    "note": "Default deployment_mode is ship_by_ship: launch $3 hulls one-by-one. After the original 3 founding scouts (F1-F3), each fleet uses 1 consolidated Solana wallet. sell to open / buy to close run off 100% pre-purchased spot inventory already owned in the Solana wallet (zero margin, zero perps, zero liquidation, zero funding fees). Legacy batch_fleet still waits for $110. Not financial advice."
   },
   "treasury_cycle": {
     "name": "50/50 Shannon's Demon",

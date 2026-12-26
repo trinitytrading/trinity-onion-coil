@@ -113,7 +113,7 @@ python fleet_runner.py --plan-strcx
 
 The Harbor is the public Solana onion multi-fleet navy. Capacity is **100 fleets**. Day-one occupancy is **1 At Sea · 1 Docked · 98 Open Berths**. Each fleet is a set of Solana wallets running the same two-sided onion: Long coils **sell to close**, `short_v2` coils **sell to open** and **buy to close**. Berths **#91–#100** are bear-market armor: those last 10 fleets sit in Harbor compounding reserve yield through extreme drawdowns.
 
-**10% Shipyard Fund.** 10% of ALL net winnings — closed trading profits and reserve yield — flows off the top into the Shipyard Fund. Each self-built fleet costs **$110**. The coordinator tracks `founder_funded_fleets: 2` separately from `self_built_fleets`. When the navy reaches 100 fleets, that 10% switches to `scale_fleet_size` and grows existing fleets instead of opening a 101st berth.
+**10% Shipyard Fund.** 10% of ALL net winnings — closed trading profits and reserve yield — flows off the top into the Shipyard Fund. Default deployment is **$3 Ship-by-Ship**: each hull is `$3` of trading inventory plus a `$0.35` one-time Solana ATA rent buffer. A completed fleet is still **33 hulls** (`$110` fleet unit). Legacy `batch_fleet` waits until `$110` accrues. The coordinator tracks `founder_funded_fleets: 2` separately from `self_built_fleets`. When the navy reaches 100 fleets, that 10% switches to `scale_fleet_size` and grows existing fleets instead of opening a 101st berth.
 
 **Remaining 90% splits 30% / 30% / 30%** (`1/3 · 1/3 · 1/3` of the remaining 90%):
 
@@ -139,7 +139,31 @@ The coordinator is dry-run by default (`execute_swaps: false`). It refuses to re
 python fleet-coordinator/fleet_coordinator.py --self-test
 python fleet-coordinator/fleet_coordinator.py --once
 python fleet-coordinator/fleet_coordinator.py --once --config fleet-coordinator/coordinator_config.example.json
+python fleet-coordinator/compare_ship_by_ship_vs_batch.py --self-test
+python fleet-coordinator/compare_ship_by_ship_vs_batch.py --markdown
 ```
+
+**Not financial advice.**
+
+## $3 Ship-by-Ship Shipyard Upgrade (Default Mode)
+
+The Shipyard default is now `deployment_mode: "ship_by_ship"`. Each new hull launches at **$3** as soon as the Shipyard Fund covers `$3.00` inventory plus the **$0.35** one-time Solana ATA rent buffer (`0.00204 SOL` per mint). Waiting for a full **$110** / 33-hull batch leaves that cash idle. Launching `$3` hulls one-by-one puts inventory to work inside the fleet immediately and removes that dead-capital drag.
+
+After the original 3 founding scouts (`F1–F3`), each fleet uses **1 consolidated Solana wallet**. `sell to open` / `buy to close` run off **100% pre-purchased spot inventory** already owned in the Solana wallet (zero margin, zero perps, zero liquidation, zero funding fees). Long coils still **sell to close**.
+
+Hulls `1..33` fill the current fleet. Hull 33 rolls the navy into the next fleet, up to `navy_cap_fleets: 100`. After 100 fleets, leftover Shipyard capital scales fleet size. Idle Shipyard cash of **$1.50** or more parks in `jlUSDC` until the next `$3` hull can launch; smaller leftovers accrue on the ledger. Set `deployment_mode: "batch_fleet"` to keep the legacy Wait-for-33 path.
+
+The table below is the exact Markdown produced by `python3 fleet-coordinator/compare_ship_by_ship_vs_batch.py --markdown`. It models daily compounding under the **10% Shipyard / 30% self / 30% deepest lead rescue / 30% Harbor 50/50 STRCx+jlUSDC** flow.
+
+| Day | Ship-by-Ship navy | Wait-for-33 navy | SBS deployed | Batch deployed | SBS hulls | Batch hulls | SBS ATA rent | Navy advantage |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 7 | $212.11 | $212.11 | $206.47 | $206.47 | 0 | 0 | $0.00 | $0.00 |
+| 30 | $262.92 | $262.87 | $240.16 | $236.92 | 1 | 0 | $0.35 | $0.05 |
+| 90 | $439.58 | $433.37 | $365.42 | $339.22 | 7 | 0 | $2.45 | $6.21 |
+| 180 | $887.93 | $836.61 | $676.16 | $581.17 | 20 | 0 | $7.00 | $51.32 |
+| 365 | $3380.72 | $2981.43 | $2412.58 | $2079.26 | 95 | 66 | $33.25 | $399.29 |
+
+Simulated / Example Data — 1.00% daily net on deployed hull capital, starting from 2 founder fleets (66 × $3 hulls). Profit flow: 10% Shipyard / 30% self / 30% deepest lead rescue / 30% Harbor 50/50 STRCx+jlUSDC. Ship-by-Ship pays $0.35 one-time Solana ATA rent per new hull. Not financial advice.
 
 **Not financial advice.**
 
@@ -183,6 +207,7 @@ python tests/test_fleet_kit.py
 python tests/e2e_yield.py
 python tests/e2e_neutral.py
 python fleet-coordinator/fleet_coordinator.py --self-test
+python fleet-coordinator/compare_ship_by_ship_vs_batch.py --self-test
 python fleet_runner.py --dry-run
 python fleet_runner.py --backtest --days 30
 python scripts/generate_captains_manual.py
