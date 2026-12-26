@@ -2,8 +2,11 @@
 """100-Fleet Harbor Multi-Fleet Coordinator and 50/50 Shannon's Demon Treasury Engine.
 
 Self-contained Python 3 CLI for the public Solana onion / multi-fleet Harbor strategy.
-Each fleet is a set of Solana wallets. Long coils take profit with sell to close.
-short_v2 coils enter with sell to open and exit with buy to close.
+Default Shipyard mode is ship_by_ship: launch $3 hulls one-by-one. After the
+original 3 founding scouts (F1-F3), each fleet uses 1 consolidated Solana wallet.
+Long coils take profit with sell to close. short_v2 coils enter with sell to open
+and exit with buy to close, using 100% pre-purchased spot inventory already owned
+in the Solana wallet (zero margin, zero perps, zero liquidation, zero funding fees).
 
   python3 fleet-coordinator/fleet_coordinator.py --self-test
   python3 fleet-coordinator/fleet_coordinator.py --once
@@ -37,6 +40,19 @@ HARBOR_ARMOR_FIRST_BERTH = 91
 FOUNDER_FUNDED_FLEETS = 2
 FLEET_UNIT_COST_USD = 110.0
 SHIPYARD_OFF_THE_TOP_PCT = 0.10
+DEFAULT_DEPLOYMENT_MODE = "ship_by_ship"
+HULL_UNIT_USD = 3.0
+ATA_RENT_BUFFER_USD = 0.35
+ATA_RENT_SOL_PER_MINT = 0.00204
+HULLS_PER_FLEET = 33
+SWEEP_CHUNK_USD = 3.0
+JLUSDC_PARK_CHUNK_USD = 1.50
+CONSOLIDATED_WALLET_NOTE = (
+    "After the original 3 founding scouts (F1-F3), each fleet uses "
+    "1 consolidated Solana wallet. sell to open / buy to close run off "
+    "100% pre-purchased spot inventory already owned in the Solana wallet "
+    "(zero margin, zero perps, zero liquidation, zero funding fees)."
+)
 SCOUT_COUNT = 3
 SCOUT_BUDGET_USD = 20.0
 MAIN_VESSEL_COUNT = 30
@@ -397,6 +413,42 @@ def split_net_winnings(net_usd: float) -> dict:
     }
 
 
+def _normalize_deployment_mode(value: Any) -> str:
+    mode = str(value or DEFAULT_DEPLOYMENT_MODE).strip().lower()
+    if mode in {"batch_fleet", "batch", "wait_for_33", "wait-for-33"}:
+        return "batch_fleet"
+    return "ship_by_ship"
+
+
+def _hull_launch_cost_usd(hull_unit_usd: float, ata_rent_buffer_usd: float) -> float:
+    return _round6(float(hull_unit_usd) + float(ata_rent_buffer_usd))
+
+
+def _next_hull_number(hulls_launched: int, hulls_per_fleet: int) -> int:
+    launched = max(0, min(int(hulls_launched), int(hulls_per_fleet)))
+    if launched >= int(hulls_per_fleet):
+        return 1
+    return launched + 1
+
+
+def _progress_pct(balance_usd: float, target_usd: float) -> float:
+    if target_usd <= 0:
+        return 0.0
+    return round(min(100.0, max(0.0, float(balance_usd) / float(target_usd) * 100.0)), 2)
+
+
+def _sweep_action(
+    balance_usd: float,
+    ready_to_launch: bool,
+    park_chunk_usd: float,
+) -> str:
+    if ready_to_launch:
+        return "launch_hull"
+    if float(balance_usd) + 1e-12 >= float(park_chunk_usd):
+        return "park_jlusdc"
+    return "accrue_ledger"
+
+
 def evaluate_shipyard(
     balance_usd: float,
     founder_funded_fleets: int = FOUNDER_FUNDED_FLEETS,
@@ -404,62 +456,235 @@ def evaluate_shipyard(
     fleet_unit_cost_usd: float = FLEET_UNIT_COST_USD,
     max_fleets: int = MAX_FLEETS,
     incoming_usd: float = 0.0,
+    deployment_mode: str = DEFAULT_DEPLOYMENT_MODE,
+    hull_unit_usd: float = HULL_UNIT_USD,
+    ata_rent_buffer_usd: float = ATA_RENT_BUFFER_USD,
+    ata_rent_sol_per_mint: float = ATA_RENT_SOL_PER_MINT,
+    hulls_per_fleet: int = HULLS_PER_FLEET,
+    hulls_launched_in_current_fleet: int = 0,
+    navy_cap_fleets: Optional[int] = None,
+    sweep_chunk_usd: float = SWEEP_CHUNK_USD,
+    jlusdc_park_chunk_usd: float = JLUSDC_PARK_CHUNK_USD,
+    fleet_unit_usd: Optional[float] = None,
 ) -> dict:
-    """Track founder-funded fleets separately from self-built fleets. Cap at 100."""
+    """Deploy Shipyard capital. Default ship_by_ship launches $3 hulls; batch_fleet waits for $110."""
     founder = int(founder_funded_fleets)
     self_built = int(self_built_fleets)
-    unit = float(fleet_unit_cost_usd)
-    cap = int(max_fleets)
+    unit = float(fleet_unit_usd if fleet_unit_usd is not None else fleet_unit_cost_usd)
+    cap = int(navy_cap_fleets if navy_cap_fleets is not None else max_fleets)
     balance = _round6(float(balance_usd) + float(incoming_usd))
     total = founder + self_built
+    mode_name = _normalize_deployment_mode(deployment_mode)
+    hull_unit = float(hull_unit_usd)
+    ata_buffer = float(ata_rent_buffer_usd)
+    hulls_per = max(1, int(hulls_per_fleet))
+    launched = max(0, int(hulls_launched_in_current_fleet))
+    park_chunk = float(jlusdc_park_chunk_usd)
+    sweep_chunk = float(sweep_chunk_usd)
+    hull_cost = _hull_launch_cost_usd(hull_unit, ata_buffer)
+
+    shared = {
+        "deployment_mode": mode_name,
+        "founder_funded_fleets": founder,
+        "self_built_fleets": self_built,
+        "total_fleets": total,
+        "max_fleets": cap,
+        "navy_cap_fleets": cap,
+        "balance_usd": balance,
+        "fleet_unit_cost_usd": unit,
+        "fleet_unit_usd": unit,
+        "hull_unit_usd": hull_unit,
+        "ata_rent_buffer_usd": ata_buffer,
+        "ata_rent_sol_per_mint": float(ata_rent_sol_per_mint),
+        "hull_launch_cost_usd": hull_cost,
+        "hulls_per_fleet": hulls_per,
+        "sweep_chunk_usd": sweep_chunk,
+        "jlusdc_park_chunk_usd": park_chunk,
+        "wallets_per_fleet": 1,
+        "consolidated_solana_wallet_per_fleet": True,
+        "pre_purchased_spot_inventory": True,
+        "inventory_note": CONSOLIDATED_WALLET_NOTE,
+        "post_cap_mode": "scale_fleet_size",
+    }
 
     if total >= cap:
-        return {
+        leftover_action = (
+            "park_jlusdc" if balance + 1e-12 >= park_chunk else "accrue_ledger"
+        )
+        result = {
+            **shared,
             "mode": "scale_fleet_size",
-            "post_cap_mode": "scale_fleet_size",
-            "founder_funded_fleets": founder,
-            "self_built_fleets": self_built,
-            "total_fleets": total,
-            "max_fleets": cap,
-            "balance_usd": balance,
-            "fleet_unit_cost_usd": unit,
+            "self_built_fleets_after": self_built,
+            "total_fleets_after": total,
+            "hulls_launched_in_current_fleet": launched,
+            "hulls_launched_in_current_fleet_after": launched,
+            "next_hull_number": _next_hull_number(launched, hulls_per),
+            "hulls_to_launch": 0,
             "fleets_to_build": 0,
+            "fleets_completed": 0,
+            "next_hull_progress_pct": 0.0,
+            "ready_to_launch_hull": False,
+            "sweep_action": leftover_action,
             "spend_usd": 0.0,
+            "ata_rent_spend_usd": 0.0,
             "balance_after_usd": balance,
-            "note": "100 fleets reached: 10% Shipyard Fund switches to scale_fleet_size",
+            "note": (
+                "100 fleets reached: 10% Shipyard Fund switches to scale_fleet_size. "
+                + CONSOLIDATED_WALLET_NOTE
+            ),
         }
+        return result
 
+    if mode_name == "batch_fleet":
+        return _evaluate_shipyard_batch(
+            shared=shared,
+            founder=founder,
+            self_built=self_built,
+            unit=unit,
+            cap=cap,
+            balance=balance,
+            total=total,
+            hulls_per=hulls_per,
+            launched=launched,
+            park_chunk=park_chunk,
+        )
+
+    return _evaluate_shipyard_ship_by_ship(
+        shared=shared,
+        founder=founder,
+        self_built=self_built,
+        cap=cap,
+        balance=balance,
+        hulls_per=hulls_per,
+        launched=launched,
+        hull_unit=hull_unit,
+        ata_buffer=ata_buffer,
+        hull_cost=hull_cost,
+        park_chunk=park_chunk,
+    )
+
+
+def _evaluate_shipyard_batch(
+    shared: dict,
+    founder: int,
+    self_built: int,
+    unit: float,
+    cap: int,
+    balance: float,
+    total: int,
+    hulls_per: int,
+    launched: int,
+    park_chunk: float,
+) -> dict:
+    """Legacy Wait-for-33 path: build a full fleet only after $110 accrues."""
     room = cap - total
     affordable = int(balance // unit) if unit > 0 else 0
     build = max(0, min(affordable, room))
     spend = _round6(build * unit)
     after_total = total + build
-    mode = "scale_fleet_size" if after_total >= cap and build == 0 else "build_fleets"
-    if after_total >= cap:
-        # After filling the last berths, leftover stays in scale_fleet_size mode.
-        mode = "build_fleets" if build else "scale_fleet_size"
-        if after_total >= cap and _round6(balance - spend) >= 0 and build:
-            # Cap is reached by this planned build; leftover after the fill scales size.
-            pass
-    note = (
-        f"Shipyard builds self-funded fleets at ${unit:.0f} each, "
-        f"tracking {founder} founder-funded fleets separately"
-    )
+    leftover = _round6(balance - spend)
+    ready = build > 0
     result = {
+        **shared,
         "mode": "build_fleets",
-        "post_cap_mode": "scale_fleet_size",
-        "founder_funded_fleets": founder,
-        "self_built_fleets": self_built,
         "self_built_fleets_after": self_built + build,
-        "total_fleets": total,
         "total_fleets_after": after_total,
-        "max_fleets": cap,
-        "balance_usd": balance,
-        "fleet_unit_cost_usd": unit,
+        "hulls_launched_in_current_fleet": 0 if build else launched,
+        "hulls_launched_in_current_fleet_after": 0,
+        "next_hull_number": 1,
+        "hulls_to_launch": build * hulls_per,
         "fleets_to_build": build,
+        "fleets_completed": build,
+        "next_hull_progress_pct": _progress_pct(balance, unit),
+        "ready_to_launch_hull": ready,
+        "sweep_action": "launch_hull" if ready else _sweep_action(balance, False, park_chunk),
         "spend_usd": spend,
-        "balance_after_usd": _round6(balance - spend),
-        "note": note,
+        "ata_rent_spend_usd": 0.0,
+        "balance_after_usd": leftover,
+        "note": (
+            f"Legacy batch_fleet waits for ${unit:.0f} before launching a 33-hull fleet, "
+            f"tracking {founder} founder-funded fleets separately. "
+            + CONSOLIDATED_WALLET_NOTE
+        ),
+    }
+    if after_total >= cap:
+        result["cap_reached_after_build"] = True
+        result["next_mode"] = "scale_fleet_size"
+        if build == 0:
+            result["mode"] = "scale_fleet_size"
+    return result
+
+
+def _evaluate_shipyard_ship_by_ship(
+    shared: dict,
+    founder: int,
+    self_built: int,
+    cap: int,
+    balance: float,
+    hulls_per: int,
+    launched: int,
+    hull_unit: float,
+    ata_buffer: float,
+    hull_cost: float,
+    park_chunk: float,
+) -> dict:
+    """Launch $3 hulls one-by-one, paying $0.35 ATA rent per new hull."""
+    working_self = self_built
+    working_launched = launched
+    working_balance = balance
+    hulls_to_launch = 0
+    fleets_completed = 0
+    spend = 0.0
+    ata_spend = 0.0
+
+    if working_launched >= hulls_per and (founder + working_self) < cap:
+        working_self += 1
+        fleets_completed += 1
+        working_launched = 0
+
+    while (founder + working_self) < cap and hull_cost > 0 and working_balance + 1e-12 >= hull_cost:
+        if working_launched >= hulls_per:
+            working_self += 1
+            fleets_completed += 1
+            working_launched = 0
+            if (founder + working_self) >= cap:
+                break
+        working_balance = _round6(working_balance - hull_cost)
+        spend = _round6(spend + hull_cost)
+        ata_spend = _round6(ata_spend + ata_buffer)
+        working_launched += 1
+        hulls_to_launch += 1
+        if working_launched >= hulls_per:
+            working_self += 1
+            fleets_completed += 1
+            working_launched = 0
+
+    after_total = founder + working_self
+    ready = hulls_to_launch > 0
+    result = {
+        **shared,
+        "mode": "build_fleets",
+        "self_built_fleets_after": working_self,
+        "total_fleets_after": after_total,
+        "hulls_launched_in_current_fleet": launched,
+        "hulls_launched_in_current_fleet_after": working_launched,
+        "next_hull_number": _next_hull_number(working_launched, hulls_per),
+        "hulls_to_launch": hulls_to_launch,
+        "fleets_to_build": fleets_completed,
+        "fleets_completed": fleets_completed,
+        "next_hull_progress_pct": 100.0 if ready else _progress_pct(balance, hull_cost),
+        "ready_to_launch_hull": ready,
+        "sweep_action": _sweep_action(balance, ready, park_chunk),
+        "spend_usd": spend,
+        "ata_rent_spend_usd": ata_spend,
+        "hull_inventory_usd": _round6(hulls_to_launch * hull_unit),
+        "balance_after_usd": working_balance,
+        "note": (
+            f"ship_by_ship launches ${hull_unit:.2f} hulls one-by-one "
+            f"(plus ${ata_buffer:.2f} one-time Solana ATA rent per new hull) "
+            f"inside a {hulls_per}-hull fleet. "
+            + CONSOLIDATED_WALLET_NOTE
+        ),
     }
     if after_total >= cap:
         result["cap_reached_after_build"] = True
@@ -584,6 +809,12 @@ def run_once(cfg: dict, now: Optional[datetime] = None) -> dict:
     winnings = split_net_winnings(closed + max(yield_usd, 0.0))
 
     shipyard_cfg = cfg.get("shipyard_fund") or {}
+    fleet_unit = shipyard_cfg.get("fleet_unit_usd")
+    if fleet_unit is None:
+        fleet_unit = shipyard_cfg.get("fleet_unit_cost_usd") or FLEET_UNIT_COST_USD
+    navy_cap = shipyard_cfg.get("navy_cap_fleets")
+    if navy_cap is None:
+        navy_cap = cfg.get("max_fleets") or MAX_FLEETS
     shipyard = evaluate_shipyard(
         balance_usd=float(shipyard_cfg.get("balance_usd") or 0.0),
         founder_funded_fleets=int(
@@ -595,6 +826,28 @@ def run_once(cfg: dict, now: Optional[datetime] = None) -> dict:
         ),
         max_fleets=int(cfg.get("max_fleets") or MAX_FLEETS),
         incoming_usd=float(winnings["shipyard_usd"]),
+        deployment_mode=str(
+            shipyard_cfg.get("deployment_mode") or DEFAULT_DEPLOYMENT_MODE
+        ),
+        hull_unit_usd=float(shipyard_cfg.get("hull_unit_usd") or HULL_UNIT_USD),
+        ata_rent_buffer_usd=float(
+            shipyard_cfg.get("ata_rent_buffer_usd")
+            if shipyard_cfg.get("ata_rent_buffer_usd") is not None
+            else ATA_RENT_BUFFER_USD
+        ),
+        ata_rent_sol_per_mint=float(
+            shipyard_cfg.get("ata_rent_sol_per_mint") or ATA_RENT_SOL_PER_MINT
+        ),
+        hulls_per_fleet=int(shipyard_cfg.get("hulls_per_fleet") or HULLS_PER_FLEET),
+        hulls_launched_in_current_fleet=int(
+            shipyard_cfg.get("hulls_launched_in_current_fleet") or 0
+        ),
+        navy_cap_fleets=int(navy_cap),
+        sweep_chunk_usd=float(shipyard_cfg.get("sweep_chunk_usd") or SWEEP_CHUNK_USD),
+        jlusdc_park_chunk_usd=float(
+            shipyard_cfg.get("jlusdc_park_chunk_usd") or JLUSDC_PARK_CHUNK_USD
+        ),
+        fleet_unit_usd=float(fleet_unit),
     )
 
     return {
@@ -757,6 +1010,7 @@ class HarborCoordinatorTests(unittest.TestCase):
             founder_funded_fleets=2,
             self_built_fleets=0,
             incoming_usd=0.0,
+            deployment_mode="batch_fleet",
         )
         self.assertEqual(yard["founder_funded_fleets"], 2)
         self.assertEqual(yard["self_built_fleets"], 0)
@@ -764,6 +1018,7 @@ class HarborCoordinatorTests(unittest.TestCase):
         self.assertEqual(yard["self_built_fleets_after"], 1)
         self.assertEqual(yard["total_fleets"], 2)
         self.assertEqual(yard["mode"], "build_fleets")
+        self.assertEqual(yard["deployment_mode"], "batch_fleet")
 
     def test_100_fleet_cap_switches_to_scale_fleet_size(self):
         yard = evaluate_shipyard(
@@ -775,6 +1030,67 @@ class HarborCoordinatorTests(unittest.TestCase):
         self.assertEqual(yard["mode"], "scale_fleet_size")
         self.assertEqual(yard["fleets_to_build"], 0)
         self.assertEqual(yard["post_cap_mode"], "scale_fleet_size")
+        self.assertEqual(yard["hulls_to_launch"], 0)
+
+    def test_default_deployment_mode_is_ship_by_ship(self):
+        yard = evaluate_shipyard(balance_usd=3.35, founder_funded_fleets=2)
+        self.assertEqual(yard["deployment_mode"], "ship_by_ship")
+        self.assertTrue(yard["ready_to_launch_hull"])
+        self.assertEqual(yard["sweep_action"], "launch_hull")
+        self.assertEqual(yard["hulls_to_launch"], 1)
+        self.assertEqual(yard["next_hull_number"], 2)
+        self.assertEqual(yard["hulls_launched_in_current_fleet_after"], 1)
+        self.assertAlmostEqual(yard["spend_usd"], 3.35)
+        self.assertAlmostEqual(yard["ata_rent_spend_usd"], 0.35)
+        self.assertTrue(yard["consolidated_solana_wallet_per_fleet"])
+        self.assertTrue(yard["pre_purchased_spot_inventory"])
+
+    def test_ship_by_ship_requires_ata_rent_buffer(self):
+        yard = evaluate_shipyard(balance_usd=3.00, founder_funded_fleets=2)
+        self.assertFalse(yard["ready_to_launch_hull"])
+        self.assertEqual(yard["hulls_to_launch"], 0)
+        self.assertEqual(yard["sweep_action"], "park_jlusdc")
+        self.assertLess(yard["next_hull_progress_pct"], 100.0)
+        self.assertAlmostEqual(yard["hull_launch_cost_usd"], 3.35)
+
+    def test_park_jlusdc_at_1_50(self):
+        yard = evaluate_shipyard(balance_usd=1.50, founder_funded_fleets=2)
+        self.assertEqual(yard["sweep_action"], "park_jlusdc")
+        self.assertFalse(yard["ready_to_launch_hull"])
+        below = evaluate_shipyard(balance_usd=1.49, founder_funded_fleets=2)
+        self.assertEqual(below["sweep_action"], "accrue_ledger")
+
+    def test_33_hull_rollover_opens_a_new_fleet(self):
+        yard = evaluate_shipyard(
+            balance_usd=3.35,
+            founder_funded_fleets=2,
+            self_built_fleets=0,
+            hulls_launched_in_current_fleet=32,
+        )
+        self.assertEqual(yard["hulls_to_launch"], 1)
+        self.assertEqual(yard["fleets_completed"], 1)
+        self.assertEqual(yard["self_built_fleets_after"], 1)
+        self.assertEqual(yard["total_fleets_after"], 3)
+        self.assertEqual(yard["hulls_launched_in_current_fleet_after"], 0)
+        self.assertEqual(yard["next_hull_number"], 1)
+
+    def test_legacy_batch_fleet_waits_for_110(self):
+        waiting = evaluate_shipyard(
+            balance_usd=109.99,
+            founder_funded_fleets=2,
+            deployment_mode="batch_fleet",
+        )
+        self.assertEqual(waiting["fleets_to_build"], 0)
+        self.assertEqual(waiting["hulls_to_launch"], 0)
+        self.assertEqual(waiting["sweep_action"], "park_jlusdc")
+        ready = evaluate_shipyard(
+            balance_usd=110.0,
+            founder_funded_fleets=2,
+            deployment_mode="batch_fleet",
+        )
+        self.assertEqual(ready["fleets_to_build"], 1)
+        self.assertEqual(ready["hulls_to_launch"], 33)
+        self.assertEqual(ready["sweep_action"], "launch_hull")
 
     def test_shannon_below_95_buys_strcx(self):
         plan = evaluate_shannon_cycle(
@@ -904,10 +1220,22 @@ class HarborCoordinatorTests(unittest.TestCase):
         self.assertEqual(cfg["max_fleets"], 100)
         self.assertIs(cfg["execute_swaps"], False)
         self.assertEqual(cfg["shipyard_fund"]["off_the_top_pct"], 0.10)
+        self.assertEqual(cfg["shipyard_fund"]["deployment_mode"], "ship_by_ship")
+        self.assertEqual(cfg["shipyard_fund"]["hull_unit_usd"], 3.0)
+        self.assertEqual(cfg["shipyard_fund"]["ata_rent_buffer_usd"], 0.35)
+        self.assertEqual(cfg["shipyard_fund"]["ata_rent_sol_per_mint"], 0.00204)
+        self.assertEqual(cfg["shipyard_fund"]["hulls_per_fleet"], 33)
+        self.assertEqual(cfg["shipyard_fund"]["hulls_launched_in_current_fleet"], 0)
         self.assertEqual(cfg["shipyard_fund"]["fleet_unit_cost_usd"], 110)
+        self.assertEqual(cfg["shipyard_fund"]["fleet_unit_usd"], 110.0)
+        self.assertEqual(cfg["shipyard_fund"]["navy_cap_fleets"], 100)
+        self.assertEqual(cfg["shipyard_fund"]["sweep_chunk_usd"], 3.0)
+        self.assertEqual(cfg["shipyard_fund"]["jlusdc_park_chunk_usd"], 1.5)
         self.assertEqual(cfg["shipyard_fund"]["founder_funded_fleets"], 2)
         self.assertEqual(cfg["shipyard_fund"]["self_built_fleets"], 0)
         self.assertEqual(cfg["shipyard_fund"]["post_cap_mode"], "scale_fleet_size")
+        self.assertIn("1 consolidated Solana wallet", cfg["shipyard_fund"]["note"])
+        self.assertIn("100% pre-purchased spot inventory", cfg["shipyard_fund"]["note"])
         self.assertEqual(cfg["treasury_cycle"]["strcx_mint"], STRCX_MINT)
         self.assertEqual(cfg["treasury_cycle"]["jlusdc_mint"], JLUSDC_MINT)
         self.assertEqual(cfg["lead_fleet_baton"]["cooldown_minutes"], 15)
@@ -941,6 +1269,8 @@ class HarborCoordinatorTests(unittest.TestCase):
         self.assertEqual(report["staged_launch"]["scout_reason"], "win_momentum")
         self.assertFalse(report["staged_launch"]["launch_main"])
         self.assertTrue(report["not_financial_advice"])
+        self.assertEqual(report["shipyard_fund"]["deployment_mode"], "ship_by_ship")
+        self.assertEqual(report["shipyard_fund"]["hulls_per_fleet"], 33)
 
 
 def run_self_test() -> int:
